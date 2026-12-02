@@ -390,7 +390,9 @@ if(a==='psave'){const p=S.p,nm=(p.name||'').trim(),ad=(p.addr||'').trim(),nr=(p.
 if(a==='pcancel'){if(S.pm){S.pm=false;return render()}return go('proj')}
 if(a==='pedit'){S.p=Object.assign({addr:'',tel:''},D.projects.find(x=>x.id==b.i));S.p.wb=Object.assign({name:1,client:1,addr:1,tel:0},S.p.wb||{});S.pv='form';return render()}
 if(a==='pdone'){const p=D.projects.find(x=>x.id==b.i);if(p.done){p.done=false;save();return render()}
-const m={};D.entries.filter(x=>x.projectId===p.id).forEach(x=>x.material.forEach(t=>{const k=t.name+'|'+(t.unit||'');const q=parseFloat(String(t.qty).replace(',','.'));const o=m[k]||(m[k]={name:t.name,unit:t.unit||'',sum:0,ok:true});if(isNaN(q))o.ok=false;else o.sum+=q}));
+const m={},add=t=>{const k=t.name+'|'+(t.unit||'');const q=parseFloat(String(t.qty).replace(',','.'));const o=m[k]||(m[k]={name:t.name,unit:t.unit||'',sum:0,ok:true});if(isNaN(q))o.ok=false;else o.sum+=q};
+if(typeof Mat!=='undefined')Mat.rows(p.id).forEach(r=>add({name:r.n,qty:r.q,unit:r.u}));
+D.entries.filter(x=>x.projectId===p.id).forEach(x=>(x.material||[]).filter(t=>typeof Mat==='undefined'||!t.sync).forEach(t=>{const k=t.name+'|'+(t.unit||'');const q=parseFloat(String(t.qty).replace(',','.'));const o=m[k]||(m[k]={name:t.name,unit:t.unit||'',sum:0,ok:true});if(isNaN(q))o.ok=false;else o.sum+=q}));
 S.ret={id:p.id,mq:'',rows:Object.values(m).map(o=>({name:o.name,unit:o.unit,qty:'',used:o.ok?(Math.round(o.sum*100)/100+' '+o.unit).trim():'siehe Einträge'}))};return render()}
 if(a==='rrm'){S.ret.rows.splice(+b.i,1);return render()}
 if(a==='radd'){const n=document.getElementById('rt-sel').value,u=document.getElementById('rt-unit').value;if(!n)return;S.ret.rows.push({name:n,unit:u,qty:(S.ret.mq||'').trim(),used:''});S.ret.mq='';return render()}
