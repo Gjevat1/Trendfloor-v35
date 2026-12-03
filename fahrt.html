@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#e8832f"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
+
 <title>Fahrtenbuch Trendfloor</title>
 <style>
 :root{--o:#e8832f;--bg:#2b2b2b;--c:#3d3d3d;--tx:#f2f2f2;--mu:#a8a8a8;font-family:system-ui,sans-serif}
@@ -24,19 +24,28 @@ dialog::backdrop{background:#000a}
 .st{display:flex;gap:10px;padding:6px 0;border-top:1px solid #555;font-size:14px}
 @media print{nav,header,.np{display:none}body{background:#fff;color:#000}.card{background:#fff;border:1px solid #999}.mu{color:#444}}
 </style></head><body>
-<header>Fahrtenbuch Trendfloor</header><main id="m"></main>
+<main id="m"></main>
 <nav><button data-t="heute">Heute</button><button data-t="aus">Ausgabe</button><button data-t="buch">Fahrtenbuch</button><button data-t="set">Einstellungen</button></nav>
 <dialog id="d"></dialog><div id="t" style="display:none;position:fixed;left:12px;right:12px;bottom:76px;background:#b3413a;color:#fff;padding:10px 12px;border-radius:10px;z-index:50"></div>
 <script>
-const K='ftb1',D=document.querySelector('#d'),$=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0');
+const K='tf_fahrt_v1',D=document.querySelector('#d'),$=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0');
+const Z=()=>{try{return parent!==window&&parent.TFData?parent.TFData():null}catch(e){return null}};
+const kol=()=>{const z=Z();return z?[...(z.colleagues||[])]:lines(S.set.kollegen)};
 let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
-S=S||{};S.set=Object.assign({fahrer:'Xhevat',home:'Grundtnerstraße 1, 9500 Villach',firma:'Auenweg 35, 9500 Villach',kollegen:'',zwecke:'Baustelle\nMaterial holen\nFirma\nBesprechung\nCafé/Pause\nMontage\nSonstiges',lief:'Frischeis\nWürth\nEFR\nBauhaus\nObi'},S.set);
+if(!S){try{const o=localStorage.getItem('ftb1');if(o){S=JSON.parse(o);localStorage.setItem(K,o)}}catch(e){}}
+S=S||{};S.set=Object.assign({fahrer:(Z()&&Z().set&&Z().set.name)||'Xhevat',home:'Grundtnerstraße 1, 9500 Villach',firma:'Auenweg 35, 9500 Villach',kollegen:'',zwecke:'Baustelle\nMaterial holen\nFirma\nBesprechung\nCafé/Pause\nMontage\nSonstiges',lief:'Frischeis\nWürth\nEFR\nBauhaus\nObi'},S.set);
 S.tage=S.tage||[];S.orte=S.orte||{};S.aus=S.aus||[];S.bs=S.bs||{};S.priv=S.priv||[];
+try{if(!localStorage.getItem('tf_m001')){const o=JSON.parse(localStorage.getItem('ftb1')||'null'),th=Date.parse('2026-12-02T19:40:00Z');if(o)['tage','priv','aus'].forEach(k=>(o[k]||[]).forEach(x=>{if(x.id>=th&&!S[k].some(y=>y.id===x.id))S[k].push(x)}));localStorage.setItem('tf_m001','1')}}catch(e){}
 if(!Object.keys(S.bs).length)S.tage.forEach(t=>t.st.forEach(s=>{if(s.typ==='Baustelle'&&s.adr){const e=S.bs[s.adr]||(S.bs[s.adr]={t:0,w:[]});e.t=Math.max(e.t,Date.parse(s.zeit));if(s.name&&!e.w.includes(s.name))e.w.push(s.name)}}));
 const msg=t=>{const e=D.open?$('#e'):$('#t');if(!e)return;e.textContent=t;e.style.display='block';clearTimeout(msg.h);msg.h=setTimeout(()=>e.style.display='none',6000)};
 const ortl=q=>{const k=Object.keys(S.orte).filter(x=>x.toLowerCase().includes(q.toLowerCase())).slice(-4).reverse();return k.length?'<label>Früher verwendet</label>'+k.map(x=>'<div class="row" data-k="'+esc(x)+'"><b>'+esc(x)+'</b><div class="mu">'+esc(S.orte[x])+'</div></div>').join(''):''};
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){msg('Speichern fehlgeschlagen')}};
 const lines=t=>t.split('\n').map(x=>x.trim()).filter(Boolean);
+const LT={mat:'Material',tank:'Tankstelle',werk:'Werkstatt'};
+const LF=()=>{const z=Z();if(z){z.lf=z.lf||[];return z.lf}return S.lf};
+const setLF=a=>{const z=Z();if(z)z.lf=a;else S.lf=a};
+const lsv=()=>{try{if(Z())parent.TFSave()}catch(e){}save()};
+const mlf=()=>{S.lf=S.lf||lines(S.set.lief||'').map((x,i)=>{const p=x.split('|');return{id:Date.now()+i,t:'mat',n:p[0].trim(),a:(p[1]||'').trim(),tel:''}})};mlf();
 const dstr=d=>['So.','Mo.','Di.','Mi.','Do.','Fr.','Sa.'][d.getDay()]+' '+pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+String(d.getFullYear()).slice(2);
 const tstr=d=>pad(d.getHours())+':'+pad(d.getMinutes());
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -45,9 +54,15 @@ let tab='heute',mon='';
 const gps=()=>new Promise((r,j)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>r(p.coords),j,{enableHighAccuracy:true,timeout:15000}):j({code:0}));
 async function addr(){const c=await gps();try{const j=await(await fetch('https://nominatim.openstreetmap.org/reverse?format=json&accept-language=de&lat='+c.latitude+'&lon='+c.longitude)).json(),a=j.address||{};
 const s=[a.road,a.house_number].filter(Boolean).join(' '),o=[a.postcode,a.city||a.town||a.village||a.municipality].filter(Boolean).join(' ');return [s,o].filter(Boolean).join(', ')||j.display_name||''}catch(e){return c.latitude.toFixed(5)+', '+c.longitude.toFixed(5)}}
+function startFb(t){try{if((Z()?Z().vib:1)!==0&&navigator.vibrate)navigator.vibrate([70,80,70])}catch(e){}
+const home=S.set.homeAfterStart!==false,o=document.createElement('div');o.id='fbo';
+o.style.cssText='position:fixed;inset:0;background:rgba(232,131,47,.97);color:#1c1c1c;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-weight:700;text-align:center;padding:20px';
+o.innerHTML='<div style="font-size:72px;line-height:1">✔</div><div style="font-size:28px">Fahrt gestartet</div><div style="font-size:22px">'+tstr(new Date(t.st[0].zeit))+' Uhr</div><div style="font-size:15px;font-weight:400">'+(home?'Zurück zur Startseite …':'Antippen zum Schließen')+'</div>';
+document.body.appendChild(o);let done=false;const fin=()=>{if(done)return;done=true;o.remove();if(home){try{parent.location.hash=''}catch(e){}}};
+o.onclick=fin;setTimeout(fin,home?1700:2500)}
 async function start(){const l=[...S.tage].reverse().find(t=>t.kmE);
 const t={id:Date.now(),fahrer:S.set.fahrer,bf:['',''],aus:false,kmS:l?l.kmE:'',kmE:'',fertig:false,st:[{typ:'Start',zeit:new Date().toISOString(),name:'',adr:'',zweck:''}]};
-S.tage.push(t);save();render();let a='';try{a=await addr()}catch(e){}t.st[0].adr=a||S.set.home;save();if(tab==='heute')render()}
+S.tage.push(t);save();render();startFb(t);let a='';try{a=await addr()}catch(e){}t.st[0].adr=a||S.set.home;save();if(tab==='heute')render()}
 const upd=(k,v)=>{cur()[k]=v;save()},bf=(i,v)=>{cur().bf[i]=v;save()},sv=(k,v)=>{S.set[k]=v;save()};
 async function loc(id,b){const el=$('#'+id);b.disabled=true;b.textContent='Standort wird gesucht …';
 try{const a=await addr();el.value=a;el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'))}
@@ -57,25 +72,25 @@ const t0=v=>{cur().st[0].adr=v;save()};
 async function station(typ){const t=cur(),z=new Date().toISOString(),zw=lines(S.set.zwecke),
 def={Baustelle:'Baustelle',Material:'Material holen',Firma:'Firma',Pause:'Café/Pause',Ende:t.aus?'Montage':''}[typ],
 h={Ende:'Ende / Heimfahrt',Material:'Material holen',Pause:'Café / Pause'}[typ]||typ;
-D.innerHTML='<h3>'+h+'</h3><label>Name / Baustelle</label><input id="n" autocomplete="off"><div id="ol2">'+ortl('')+'</div>'+
+D.innerHTML='<h3>'+h+'</h3>'+(typ==='Ende'?pjs():'')+'<label>Name / Baustelle</label><input id="n" autocomplete="off"><div id="ol2">'+(typ==='Ende'?pjl(''):'')+ortl('')+'</div>'+
 '<label>Adresse</label><input id="a" placeholder="Adresse eintippen oder Standort ermitteln"><button class="b s" style="padding:12px;margin:0 0 10px" onclick="loc(\'a\',this)">📍 Standort ermitteln</button><label>Zweck</label><select id="z"><option></option>'+zw.map(x=>'<option'+(x===def?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>'+
 (typ==='Ende'?'<label>Tachostand Ende (km)</label><input id="k" type="number" inputmode="numeric">':'')+
 '<div id="e" style="display:none;color:#ffb4a8;margin:4px 0"></div><div class="g"><button class="b s" id="x">Abbrechen</button><button class="b" id="ok">Speichern</button></div>';
-D.showModal();let ty=false;
+D.showModal();let ty=false,pid='';const spick=p=>{pid=p.id;$('#n').value=p.client||p.name;$('#a').value=p.addr||p.name;ty=true;$('#ol2').innerHTML=''};if($('#pp'))$('#pp').onchange=e=>{const p=(Z().projects||[]).find(x=>String(x.id)===e.target.value);if(p)spick(p)};
 if(typ==='Firma'){$('#n').value='Trendfloor';$('#a').value=S.set.firma;ty=true}
 $('#a').oninput=()=>ty=true;
-$('#n').oninput=e=>{$('#ol2').innerHTML=ortl(e.target.value);const v=S.orte[e.target.value];if(v){$('#a').value=v;ty=true}};$('#ol2').onclick=e=>{const r=e.target.closest('.row');if(r){const k=r.dataset.k;$('#n').value=k;$('#a').value=S.orte[k];ty=true;$('#ol2').innerHTML=''}};
+$('#n').oninput=e=>{$('#ol2').innerHTML=(typ==='Ende'?pjl(e.target.value):'')+ortl(e.target.value);pid='';const v=S.orte[e.target.value];if(v){$('#a').value=v;ty=true}};$('#ol2').onclick=e=>{const r=e.target.closest('.row');if(r&&r.dataset.p){const p=(Z().projects||[]).find(x=>String(x.id)===r.dataset.p);if(p)spick(p);return}if(r){const k=r.dataset.k;$('#n').value=k;$('#a').value=S.orte[k];ty=true;$('#ol2').innerHTML=''}};
 $('#x').onclick=()=>D.close();
 if(!ty)addr().then(a=>{if(!ty&&D.open)$('#a').value=a}).catch(()=>{if(!ty&&D.open&&typ==='Ende')$('#a').value=S.set.home});
 $('#ok').onclick=()=>{const n=$('#n').value.trim(),a=$('#a').value.trim();
 if(typ==='Ende'){const k=+$('#k').value;if(!k){msg('Bitte Tachostand eingeben');return}if(t.kmS&&k<t.kmS){msg('Tachostand Ende ist kleiner als Start');return}t.kmE=k;t.fertig=true}
-t.st.push({typ,zeit:z,name:n,adr:a,zweck:$('#z').value});if(n||a)S.orte[n||a]=a||n;
+t.st.push({typ,zeit:z,name:n,adr:a,zweck:$('#z').value,pid:pid||undefined});if(n||a)S.orte[n||a]=a||n;
 save();D.close();render()}}
 function stl(t){let n=0;return t.st.map(s=>{const l=s.typ==='Start'||s.typ==='Ende'?s.typ:(++n)+'. '+s.typ;
 return '<div class="st"><span>'+tstr(new Date(s.zeit))+'</span><div><b>'+l+'</b> '+esc(s.name)+'<div class="mu">'+esc(s.adr)+(s.zweck?' · '+esc(s.zweck):'')+(s.bf&&(s.bf[0]||s.bf[1])?' · mit '+s.bf.filter(Boolean).map(esc).join(', '):'')+'</div></div></div>'}).join('')}
 function heute(){const t=cur();
 if(!t)return '<div class="card"><p class="mu">'+dstr(new Date())+'</p><button class="b" onclick="start()" style="font-size:20px;padding:22px">▶ Start</button></div>'+pv(1)+pv(0);
-const ko=[...new Set([S.set.fahrer,...lines(S.set.kollegen)])].filter(Boolean),o=(v,e)=>(e?'':'<option></option>')+ko.map(x=>'<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>').join('');
+const ko=[...new Set([S.set.fahrer,...kol()])].filter(Boolean),o=(v,e)=>(e?'':'<option></option>')+ko.map(x=>'<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>').join('');
 return pv(1)+'<div class="card"><b>'+dstr(new Date(t.st[0].zeit))+'</b><br><label>Fahrer</label><select onchange="upd(\'fahrer\',this.value)">'+o(t.fahrer,1)+'</select>'+
 '<div class="g"><div><label>Beifahrer 1</label><select onchange="bf(0,this.value)">'+o(t.bf[0])+'</select></div><div><label>Beifahrer 2</label><select onchange="bf(1,this.value)">'+o(t.bf[1])+'</select></div></div>'+
 '<label><input type="checkbox" style="width:auto" '+(t.aus?'checked':'')+' onchange="upd(\'aus\',this.checked)"> Auswärts / Montage</label><br><br>'+
@@ -94,26 +109,47 @@ async function exp(){const f=new File([csv(filt())],'Fahrtenbuch'+(mon?'_'+mon:'
 if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Fahrtenbuch'});return}catch(e){if(e.name==='AbortError')return}}
 const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}
 const del=id=>{D.innerHTML='<h3>Diesen Tag löschen?</h3><p class="mu">Der Eintrag kann nicht wiederhergestellt werden.</p><div class="g"><button class="b s" id="x">Abbrechen</button><button class="b r" id="ok">Löschen</button></div>';D.showModal();$('#x').onclick=()=>D.close();$('#ok').onclick=()=>{S.tage=S.tage.filter(t=>t.id!==id);save();D.close();render()}};
-const lief=()=>lines(S.set.lief||'').map(x=>{const p=x.split('|');return{n:p[0].trim(),a:(p[1]||'').trim()}});
+let lfT='mat';
+function lfm(t){if(t)lfT=t;const L=LF().filter(x=>x.t===lfT).sort((a,b)=>a.n.localeCompare(b.n));
+D.innerHTML='<h3>Lieferanten</h3><div class="g" style="grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px">'+Object.keys(LT).map(k=>'<button class="b'+(k===lfT?'':' s')+'" style="padding:9px 2px;font-size:13px;margin:0" onclick="lfm(\''+k+'\')">'+LT[k]+'</button>').join('')+'</div>'+
+(L.length?L.map(x=>'<div class="row" onclick="lfe('+x.id+')"><b>'+esc(x.n)+'</b><div class="mu">'+esc([x.a,x.tel].filter(Boolean).join(' · '))+'</div></div>').join(''):'<p class="mu">Noch keine Einträge in „'+LT[lfT]+'“.</p>')+
+'<button class="b" onclick="lfe(0)">+ Neuer Lieferant</button><button class="b s" id="x">Schließen</button>';
+if(!D.open)D.showModal();$('#x').onclick=()=>D.close()}
+function lfe(id){const e=LF().find(x=>x.id===id)||{t:lfT,n:'',a:'',tel:''};
+D.innerHTML='<h3>'+(id?'Lieferant bearbeiten':'Neuer Lieferant')+'</h3><label>Art</label><select id="lt">'+Object.keys(LT).map(k=>'<option value="'+k+'"'+(k===e.t?' selected':'')+'>'+LT[k]+'</option>').join('')+'</select><label>Name</label><input id="ln" autocomplete="off" value="'+esc(e.n)+'"><label>Adresse</label><input id="la" autocomplete="off" placeholder="Adresse eintippen oder Standort ermitteln" value="'+esc(e.a)+'"><button class="b s" style="padding:12px;margin:0 0 10px" onclick="loc(\'la\',this)">📍 Standort ermitteln</button><label>Telefon (optional)</label><input id="lp" type="tel" inputmode="tel" value="'+esc(e.tel)+'"><div id="e" style="display:none;color:#ffb4a8;margin:4px 0"></div><div class="g"><button class="b s" id="x">Abbrechen</button><button class="b" id="ok">Speichern</button></div>'+(id?'<button class="b r" id="dl">Lieferant löschen</button>':'');
+$('#x').onclick=()=>lfm();
+$('#ok').onclick=()=>{const n=$('#ln').value.trim();if(!n){msg('Bitte einen Namen eingeben');return}
+const o=id?e:{id:Date.now()};o.t=$('#lt').value;o.n=n;o.a=$('#la').value.trim();o.tel=$('#lp').value.trim();if(!id)LF().push(o);lfT=o.t;lsv();lfm()};
+if(id)$('#dl').onclick=()=>{D.innerHTML='<h3>Lieferant löschen?</h3><p class="mu">'+esc(e.n)+' wird aus der Liste entfernt. Bereits gespeicherte Fahrten bleiben unverändert.</p><div class="g"><button class="b s" id="x">Abbrechen</button><button class="b r" id="ok">Löschen</button></div>';$('#x').onclick=()=>lfe(id);$('#ok').onclick=()=>{setLF(LF().filter(x=>x.id!==id));lsv();lfm()}}}
+const lsel=(t)=>{const L=LF().filter(x=>x.t===t).sort((x,y)=>x.n.localeCompare(y.n,'de'));return L.length?'<select onchange="lpk(this)"><option value="">▾ aus Lieferanten wählen</option>'+L.map(x=>'<option value="'+x.id+'">'+esc(x.n)+(x.a?' · '+esc(x.a):'')+'</option>').join('')+'</select>':''};
+function lpk(el){const x=LF().find(y=>String(y.id)===el.value);if(!x)return;$('#to').value=x.n;if($('#ta'))$('#ta').value=x.a||'';el.selectedIndex=0}
+const lief=()=>LF().filter(x=>x.t==='mat').sort((a,b)=>a.n.localeCompare(b.n)).map(x=>({id:x.id,n:x.n,a:x.a}));
+const pjl=q=>{const z=Z();if(!z)return'';q=(q||'').toLowerCase();
+const k=pjall().filter(p=>!q||[p.name,p.client,p.addr,p.nr].join(' ').toLowerCase().includes(q)).slice(0,5);
+return k.length?'<label>Projekte aus der Zeiterfassung</label>'+k.map(p=>'<div class="row" data-p="'+p.id+'"><b>'+esc(p.addr||p.name)+'</b><div class="mu">'+esc([p.client,p.addr?p.name:'',p.nr].filter(Boolean).join(' · '))+'</div></div>').join(''):''};
+const pjall=()=>{const z=Z();if(!z)return[];const dp=new Set((cur()?cur().st:[]).map(s=>s.pid).filter(Boolean));const last={};(z.entries||[]).forEach(e=>{if(e.projectId&&(!last[e.projectId]||e.date>last[e.projectId]))last[e.projectId]=e.date});return(z.projects||[]).filter(p=>!p.done&&!p.kind).sort((a,b)=>(dp.has(b.id)-dp.has(a.id))||(last[b.id]||'').localeCompare(last[a.id]||''))};
+const pjs=()=>{const l=pjall();return l.length?'<label>Projekt aus der Zeiterfassung</label><select id="pp"><option value="">– Projekt wählen –</option>'+l.map(p=>'<option value="'+p.id+'">'+esc([p.client,p.addr||p.name].filter(Boolean).join(' · ')||p.name)+'</option>').join('')+'</select>':''};
 const bsl=q=>{const k=Object.keys(S.bs).filter(x=>x.toLowerCase().includes(q.toLowerCase())).sort((a,b)=>S.bs[b].t-S.bs[a].t).slice(0,4);return k.length?'<label>'+(q?'Passende Adressen':'Zuletzt verwendet')+'</label>'+k.map(x=>'<div class="row" data-k="'+esc(x)+'"><b>'+esc(x)+'</b><div class="mu">'+S.bs[x].w.slice(0,4).map(esc).join(', ')+'</div></div>').join(''):''};
 const clean=()=>conf('Adressen ohne Besuch seit 12 Monaten aus den Vorschlägen entfernen? Das Fahrtenbuch bleibt unverändert.',()=>{const l=Date.now()-365*864e5;Object.keys(S.bs).forEach(k=>{if(S.bs[k].t<l)delete S.bs[k]})});
-function bau(){const t=cur(),z=new Date().toISOString(),zw=lines(S.set.zwecke),L=t.st[t.st.length-1],bf=(L&&L.bf)||t.bf,ko=[...new Set(lines(S.set.kollegen).concat(bf).concat(S.set.fahrer))].filter(x=>x&&x!==t.fahrer),
+function bau(){const t=cur(),z=new Date().toISOString(),zw=lines(S.set.zwecke),L=t.st[t.st.length-1],bf=(L&&L.bf)||t.bf,ko=[...new Set(kol().concat(bf).concat(S.set.fahrer))].filter(x=>x&&x!==t.fahrer),
 o=v=>'<option></option>'+ko.map(x=>'<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>').join('');
-D.innerHTML='<h3>Baustelle</h3><label>Adresse</label><input id="a" autocomplete="off" placeholder="Adresse eintippen oder Standort ermitteln"><button class="b s" style="padding:12px;margin:0 0 8px" onclick="loc(\'a\',this)">📍 Standort ermitteln</button><div id="ol2">'+bsl('')+'</div><label>Wohnung / Bezeichnung</label><input id="n" autocomplete="off" placeholder="z. B. Top 5"><div id="wc"></div><div class="g"><div><label>Beifahrer 1</label><select id="b0">'+o(bf[0])+'</select></div><div><label>Beifahrer 2</label><select id="b1">'+o(bf[1])+'</select></div></div><label>Zweck</label><select id="z"><option></option>'+zw.map(x=>'<option'+(x==='Baustelle'?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select><div id="e" style="display:none;color:#ffb4a8;margin:4px 0"></div><div class="g"><button class="b s" id="x">Abbrechen</button><button class="b" id="ok">Speichern</button></div>';
-D.showModal();
+D.innerHTML='<h3>Baustelle</h3>'+pjs()+'<label>Adresse</label><input id="a" autocomplete="off" placeholder="Adresse eintippen oder Standort ermitteln"><button class="b s" style="padding:12px;margin:0 0 8px" onclick="loc(\'a\',this)">📍 Standort ermitteln</button><div id="ol2">'+pjl('')+bsl('')+'</div><label>Wohnung / Bezeichnung</label><input id="n" autocomplete="off" placeholder="z. B. Top 5"><div id="wc"></div><div class="g"><div><label>Beifahrer 1</label><select id="b0">'+o(bf[0])+'</select></div><div><label>Beifahrer 2</label><select id="b1">'+o(bf[1])+'</select></div></div><label>Zweck</label><select id="z"><option></option>'+zw.map(x=>'<option'+(x==='Baustelle'?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select><div id="e" style="display:none;color:#ffb4a8;margin:4px 0"></div><div class="g"><button class="b s" id="x">Abbrechen</button><button class="b" id="ok">Speichern</button></div>';
+D.showModal();let pid='';
 const sw=a=>{const w=(S.bs[a]||{w:[]}).w.slice(0,6);$('#wc').innerHTML=w.map(x=>'<button class="b s chip" data-w="'+esc(x)+'">'+esc(x)+'</button>').join('')};
-$('#a').oninput=e=>{$('#ol2').innerHTML=bsl(e.target.value);sw(e.target.value.trim())};
-$('#ol2').onclick=e=>{const r=e.target.closest('.row');if(r){const k=r.dataset.k;$('#a').value=k;$('#ol2').innerHTML='';sw(k)}};
+$('#a').oninput=e=>{$('#ol2').innerHTML=pjl(e.target.value)+bsl(e.target.value);pid='';sw(e.target.value.trim())};
+$('#ol2').onclick=e=>{const r=e.target.closest('.row');if(!r)return;if(r.dataset.p){const p=(Z().projects||[]).find(x=>String(x.id)===r.dataset.p);if(p){pid=p.id;$('#a').value=p.addr||p.name;$('#n').value=p.client||(p.addr?p.name:'');$('#ol2').innerHTML='';sw($('#a').value.trim())}return}const k=r.dataset.k;$('#a').value=k;$('#ol2').innerHTML='';sw(k)};
 $('#wc').onclick=e=>{if(e.target.dataset.w!==undefined)$('#n').value=e.target.dataset.w};
+const pick=p=>{pid=p.id;$('#a').value=p.addr||p.name;$('#n').value=p.client||(p.addr?p.name:'');$('#ol2').innerHTML='';sw($('#a').value.trim())};
+if($('#pp'))$('#pp').onchange=e=>{const p=(Z().projects||[]).find(x=>String(x.id)===e.target.value);if(p)pick(p)};
 $('#x').onclick=()=>D.close();
-addr().then(a=>{if(D.open&&!$('#a').value){$('#a').value=a;$('#a').dispatchEvent(new Event('input'))}}).catch(()=>{});
+addr().then(a=>{if(D.open&&!$('#a').value){$('#a').value=a;sw(a.trim())}}).catch(()=>{});
 $('#ok').onclick=()=>{const a=$('#a').value.trim(),n=$('#n').value.trim();if(!a&&!n){msg('Bitte Adresse oder Bezeichnung angeben');return}
-const b=[$('#b0').value,$('#b1').value];t.st.push({typ:'Baustelle',zeit:z,name:n,adr:a,zweck:$('#z').value,bf:b});t.bf=b;
+const b=[$('#b0').value,$('#b1').value];t.st.push({typ:'Baustelle',zeit:z,name:n,adr:a,zweck:$('#z').value,bf:b,pid:pid||undefined});t.bf=b;
 if(a){const e=S.bs[a]||(S.bs[a]={t:0,w:[]});e.t=Date.now();if(n)e.w=[n].concat(e.w.filter(x=>x!==n)).slice(0,12)}
 save();D.close();render()}}
-function mat(){D.innerHTML='<h3>Material holen</h3>'+lief().map((l,i)=>'<button class="b s" style="text-align:left" onclick="matv('+i+')"><b>'+esc(l.n)+'</b>'+(l.a?'<div class="mu">'+esc(l.a)+'</div>':'')+'</button>').join('')+'<button class="b" onclick="D.close();station(\'Material\')">Anderer Ort (GPS)</button><button class="b s" onclick="D.close();lbe()">✎ Liste bearbeiten</button><button class="b s" id="x">Abbrechen</button>';D.showModal();$('#x').onclick=()=>D.close()}
+function mat(){D.innerHTML='<h3>Material holen</h3>'+lief().map((l,i)=>'<button class="b s" style="text-align:left" onclick="matv('+i+')"><b>'+esc(l.n)+'</b>'+(l.a?'<div class="mu">'+esc(l.a)+'</div>':'')+'</button>').join('')+'<button class="b" onclick="D.close();station(\'Material\')">Anderer Ort (GPS)</button><button class="b s" onclick="lfm(\'mat\')">✎ Lieferanten bearbeiten</button><button class="b s" id="x">Abbrechen</button>';D.showModal();$('#x').onclick=()=>D.close()}
 async function matv(i){const l=lief()[i],t=cur(),s={typ:'Material',zeit:new Date().toISOString(),name:l.n,adr:l.a,zweck:'Material holen'};t.st.push(s);save();D.close();render();
-if(!l.a){try{const a=await addr();s.adr=a;S.set.lief=lines(S.set.lief).map((x,j)=>j===i?l.n+' | '+a:x).join('\n');save();if(tab==='heute')render()}catch(e){msg('Standort nicht verfügbar. Adresse später ergänzen.')}}}
+if(!l.a){try{const a=await addr();s.adr=a;const le=LF().find(x=>x.id===l.id);if(le)le.a=a;lsv();if(tab==='heute')render()}catch(e){msg('Standort nicht verfügbar. Adresse später ergänzen.')}}}
 const pst=p=>(p.st||[]).map(x=>'<div class="mu">'+tstr(new Date(x.zeit))+' · '+esc([x.name,x.adr].filter(Boolean).join(', '))+'</div>').join('');
 const adrl=()=>'<datalist id="psl">'+[...new Set(Object.keys(S.bs).sort((a,b)=>S.bs[b].t-S.bs[a].t).concat(Object.values(S.orte)))].filter(Boolean).slice(0,60).map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>';
 let psn=0;const psr=x=>{const i=++psn;return '<div class="row"><div class="g" style="grid-template-columns:1fr 2fr auto;gap:6px"><input data-f="z" type="time" value="'+tstr(new Date(x.zeit))+'"><input data-f="name" placeholder="Bezeichnung (optional)" value="'+esc(x.name)+'"><button class="b s" style="width:auto;padding:8px 12px;margin:2px 0 8px" onclick="this.closest(\'.row\').remove()">✕</button></div><input data-f="adr" id="psa'+i+'" list="psl" placeholder="Adresse" value="'+esc(x.adr)+'"><button class="b s" style="padding:8px;margin:0 0 8px" onclick="loc(\'psa'+i+'\',this)">📍 Standort ermitteln</button></div>'};
@@ -170,28 +206,79 @@ async function ex(f){D.close();const l=filt(),R=rows(l),n='Fahrtenbuch'+(mon?'_'
 if(f==='csv')await share(new Blob([csv(l)],{type:'text/csv'}),n+'.csv');else if(f==='xlsx')await share(xlsx(R),n+'.xlsx');else await share(pdf(R,'Fahrtenbuch Trendfloor'+(mon?' '+mon:'')),n+'.pdf')}
 const act=id=>{const t=S.tage.find(x=>x.id===id);D.innerHTML='<h3>'+dstr(new Date(t.st[0].zeit))+'</h3><div class="ac"><button onclick="D.close();edit('+id+')"><i style="border-radius:14px;border:3px solid var(--o)"><svg viewBox="0 0 24 24" width="26" height="26" fill="#fff"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></i>Bearbeiten</button><button class="dg" onclick="D.close();del('+id+')"><i><svg viewBox="0 0 24 24" width="26" height="26" fill="#1b1b1b"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></i>Löschen</button></div><button class="b s" id="x">Schließen</button>';D.showModal();$('#x').onclick=()=>D.close()};
 const rm=b=>{const r=b.closest('.row');r.dataset.rm=1;r.style.display='none'};
-function edit(id){const t=S.tage.find(x=>x.id===id),ko=[...new Set([t.fahrer,t.bf[0],t.bf[1],...lines(S.set.kollegen)])].filter(Boolean),zw=lines(S.set.zwecke),o=v=>'<option></option>'+ko.map(x=>'<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>').join(''),p=new Date(t.st[0].zeit);
+const epick=typ=>{if(typ==='Baustelle'){const l=pjall();return l.length?'<select onchange="ep(this,\'p\')"><option value="">▾ Projekt aus der Zeiterfassung wählen</option>'+l.map(p=>'<option value="'+p.id+'">'+esc([p.client,p.addr||p.name].filter(Boolean).join(' · ')||p.name)+'</option>').join('')+'</select>':''}
+if(typ==='Material'){const l=LF().filter(x=>x.t==='mat').sort((a,b)=>a.n.localeCompare(b.n));return l.length?'<select onchange="ep(this,\'l\')"><option value="">▾ Lieferant wählen</option>'+l.map(x=>'<option value="'+x.id+'">'+esc(x.n)+(x.a?' · '+esc(x.a):'')+'</option>').join('')+'</select>':''}return''};
+function ep(el,k){const r=el.closest('.row'),v=el.value;if(!v)return;let n='',a='';if(k==='p'){const p=(Z().projects||[]).find(x=>String(x.id)===v);if(!p)return;a=p.addr||p.name;n=p.client||(p.addr?p.name:'');r.dataset.pid=p.id}else{const x=LF().find(y=>String(y.id)===v);if(!x)return;n=x.n;a=x.a}
+r.querySelector('[data-f=name]').value=n;r.querySelector('[data-f=adr]').value=a;el.selectedIndex=0}
+function edit(id){const t=S.tage.find(x=>x.id===id),ko=[...new Set([t.fahrer,t.bf[0],t.bf[1],...kol()])].filter(Boolean),zw=lines(S.set.zwecke),o=v=>'<option></option>'+ko.map(x=>'<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>').join(''),p=new Date(t.st[0].zeit);
 D.innerHTML='<h3>Tag bearbeiten</h3><div class="g"><div><label>Datum</label><input id="ed" type="date" value="'+p.getFullYear()+'-'+pad(p.getMonth()+1)+'-'+pad(p.getDate())+'"></div><div><label>Fahrer</label><select id="ef">'+o(t.fahrer)+'</select></div></div><div class="g"><div><label>Beifahrer 1</label><select id="eb0">'+o(t.bf[0])+'</select></div><div><label>Beifahrer 2</label><select id="eb1">'+o(t.bf[1])+'</select></div></div><div class="g"><div><label>km Start</label><input id="ek0" type="number" value="'+t.kmS+'"></div><div><label>km Ende</label><input id="ek1" type="number" value="'+t.kmE+'"></div></div>'+
-t.st.map((s,i)=>'<div class="row" data-i="'+i+'"><b>'+s.typ+'</b>'+(i?'<button class="b s" style="width:auto;padding:4px 10px;float:right;margin:0" onclick="rm(this)">Entfernen</button>':'')+'<div class="g"><input data-f="z" type="time" value="'+tstr(new Date(s.zeit))+'"><input data-f="name" placeholder="Name" value="'+esc(s.name)+'"></div><input data-f="adr" placeholder="Adresse" value="'+esc(s.adr)+'"><select data-f="zweck"><option></option>'+[...new Set([s.zweck,...zw])].filter(Boolean).map(x=>'<option'+(x===s.zweck?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></div>').join('')+
+t.st.map((s,i)=>'<div class="row" data-i="'+i+'"><b>'+s.typ+'</b>'+(i?'<button class="b s" style="width:auto;padding:4px 10px;float:right;margin:0" onclick="rm(this)">Entfernen</button>':'')+epick(s.typ)+'<div class="g"><input data-f="z" type="time" value="'+tstr(new Date(s.zeit))+'"><input data-f="name" placeholder="Name" value="'+esc(s.name)+'"></div><input data-f="adr" placeholder="Adresse" value="'+esc(s.adr)+'"><select data-f="zweck"><option></option>'+[...new Set([s.zweck,...zw])].filter(Boolean).map(x=>'<option'+(x===s.zweck?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></div>').join('')+
 '<div id="e" style="display:none;color:#ffb4a8;margin:4px 0"></div><div class="g"><button class="b s" id="x">Abbrechen</button><button class="b" id="ok">Speichern</button></div>';
 D.showModal();$('#x').onclick=()=>D.close();
 $('#ok').onclick=()=>{const ed=$('#ed').value;if(!ed){msg('Bitte Datum angeben');return}const [y,m,dd]=ed.split('-').map(Number),st=[];
 D.querySelectorAll('.row').forEach(r=>{if(r.dataset.rm)return;const g=f=>r.querySelector('[data-f="'+f+'"]').value,h=(g('z')||'00:00').split(':').map(Number);
-st.push({bf:t.st[+r.dataset.i].bf,typ:t.st[+r.dataset.i].typ,zeit:new Date(y,m-1,dd,h[0],h[1]).toISOString(),name:g('name').trim(),adr:g('adr').trim(),zweck:g('zweck')})});
+st.push({bf:t.st[+r.dataset.i].bf,typ:t.st[+r.dataset.i].typ,zeit:new Date(y,m-1,dd,h[0],h[1]).toISOString(),name:g('name').trim(),adr:g('adr').trim(),zweck:g('zweck'),pid:r.dataset.pid?+r.dataset.pid:t.st[+r.dataset.i].pid})});
 const k=i=>$(i).value===''?'':+$(i).value;
 t.st=st;t.fahrer=$('#ef').value;t.bf=[$('#eb0').value,$('#eb1').value];t.kmS=k('#ek0');t.kmE=k('#ek1');save();D.close();render()}}
 function buch(){const ms=[...new Set(S.tage.map(mk))].sort().reverse(),l=filt(),km=l.reduce((s,t)=>s+dk(t),0);
 return '<div class="card np"><select onchange="mon=this.value;render()"><option value="">Alle Monate</option>'+ms.map(m=>'<option'+(m===mon?' selected':'')+'>'+m+'</option>').join('')+'</select>'+
 '<button class="b" onclick="expd()">Exportieren / Senden</button></div><p class="mu">'+l.length+' Tage – '+km+' km</p>'+
-[...l].reverse().map(t=>'<div class="card"><b>'+dstr(new Date(t.st[0].zeit))+'</b> <span class="mu">'+esc(t.fahrer)+t.bf.filter(Boolean).map(x=>', '+esc(x)).join('')+'</span><button class="mb np" onclick="act('+t.id+')">⋮</button><b style="float:right;margin-right:8px">'+(dk(t)?dk(t)+' km':'')+'</b><div style="clear:both"></div><div onclick="act('+t.id+')">'+stl(t)+'</div><div class="mu">km '+(t.kmS||'–')+' → '+(t.kmE||'–')+(pk(t)?' · privat '+pk(t)+' km':'')+'</div></div>').join('')+privl()}
+[...l].reverse().map(t=>'<div class="card"><b>'+dstr(new Date(t.st[0].zeit))+'</b> <span class="mu">'+esc(t.fahrer)+t.bf.filter(Boolean).map(x=>', '+esc(x)).join('')+'</span><button class="mb np" onclick="act('+t.id+')">⋮</button><b style="float:right;margin-right:8px">'+(dk(t)?dk(t)+' km':'')+'</b><div style="clear:both"></div><div onclick="act('+t.id+')">'+stl(t)+'</div>'+(t.notiz?'<div class="mu" style="margin-top:4px">📝 '+esc(t.notiz)+'</div>':'')+'<div class="mu">km '+(t.kmS||'–')+' → '+(t.kmE||'–')+(pk(t)?' · privat '+pk(t)+' km':'')+'</div></div>').join('')+privl()}
 const bk=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='fahrtenbuch-backup.json';a.click()};
-const rs=f=>{if(!f)return;const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);if(!j.tage)throw 0;S=j;S.orte=S.orte||{};S.aus=S.aus||[];S.bs=S.bs||{};S.priv=S.priv||[];save();render();msg('Backup geladen')}catch(e){msg('Ungültige Datei')}};r.readAsText(f)};
+const rs=f=>{if(!f)return;const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);if(!j.tage)throw 0;S=j;S.orte=S.orte||{};S.aus=S.aus||[];S.bs=S.bs||{};S.priv=S.priv||[];mlf();save();render();msg('Backup geladen')}catch(e){msg('Ungültige Datei')}};r.readAsText(f)};
+/* ===== Import aus altem Fahrtenbuch (Excel) ===== */
+async function xrd(file){const buf=new Uint8Array(await file.arrayBuffer()),dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength),TD=new TextDecoder();
+let e=buf.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw 0;
+const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const F={};
+for(let i=0;i<n;i++){const nl=dv.getUint16(p+28,true);F[TD.decode(buf.subarray(p+46,p+46+nl))]={m:dv.getUint16(p+10,true),cs:dv.getUint32(p+20,true),lo:dv.getUint32(p+42,true)};p+=46+nl+dv.getUint16(p+30,true)+dv.getUint16(p+32,true)}
+const get=async nm=>{const f=F[nm];if(!f)return '';const d0=f.lo+30+dv.getUint16(f.lo+26,true)+dv.getUint16(f.lo+28,true),raw=buf.subarray(d0,d0+f.cs);if(f.m===0)return TD.decode(raw);
+return await new Response(new ReadableStream({start(c){c.enqueue(raw);c.close()}}).pipeThrough(new DecompressionStream('deflate-raw'))).text()};
+const X=t=>new DOMParser().parseFromString(t,'application/xml'),sn=Object.keys(F).filter(k=>/^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((a,b)=>parseInt(a.replace(/\D/g,''))-parseInt(b.replace(/\D/g,'')))[0];
+if(!sn)throw 0;
+const ss=[...X(await get('xl/sharedStrings.xml')).getElementsByTagName('si')].map(si=>[...si.getElementsByTagName('t')].map(t=>t.textContent).join(''));
+const R=[];[...X(await get(sn)).getElementsByTagName('row')].forEach(r=>{const a=[];[...r.getElementsByTagName('c')].forEach(c=>{const m=/^([A-Z]+)/.exec(c.getAttribute('r')||''),t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0],o=m?m[1].split('').reduce((s,ch)=>s*26+ch.charCodeAt(0)-64,0)-1:a.length;let x=null;
+if(t==='inlineStr')x=[...c.getElementsByTagName('t')].map(q=>q.textContent).join('');else if(v){x=t==='s'?ss[+v.textContent]:t==='str'||t==='e'?v.textContent:t==='b'?v.textContent==='1':parseFloat(v.textContent)}a[o]=x});R.push(a)});return R}
+const xs=v=>v==null?'':String(v).replace(/\s+/g,' ').trim(),xn=v=>{if(v==null||v==='')return null;const n=typeof v==='number'?v:parseFloat(String(v).replace(',','.'));return isNaN(n)?null:n};
+const xd=v=>{if(typeof v==='number'&&v>20000)return new Date(1899,11,30+Math.floor(v));const m=/^(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(xs(v)),k=/^(\d{4})-(\d{2})-(\d{2})/.exec(xs(v));return m?new Date(+m[3],m[2]-1,+m[1]):k?new Date(+k[1],k[2]-1,+k[3]):null};
+const xt=v=>{if(typeof v==='number'&&v<1.0001){const m=Math.round(v*1440);return[Math.floor(m/60)%24,m%60]}const m=/^(\d{1,2}):(\d{2})/.exec(xs(v));return m?[+m[1],+m[2]]:null};
+function impFahrten(R){const H=(R[0]||[]).map(xs),ix=n=>H.indexOf(n),c={d:ix('Datum'),t:ix('Uhrzeit'),a:ix('Adresse'),y:ix('Typ'),k:ix('Kunde'),z:ix('Zweck'),f:ix('Fahrer'),s:ix('km Start'),e:ix('km Ende'),n:ix('Notiz')},T=[],W=[];let cu=null;
+R.slice(1).forEach(r=>{r=r||[];const typ=xs(r[c.y]);if(!typ)return;
+if(typ==='Start'){const d=xd(r[c.d]);if(!d){cu=null;return}cu={d,r,rows:[]};T.push(cu)}if(!cu)return;cu.rows.push(r)});
+const out=[];T.forEach(u=>{let last=null;const S0=u.r,dt=h=>new Date(u.d.getFullYear(),u.d.getMonth(),u.d.getDate(),h[0],h[1]).toISOString(),st=[],no=[];let bad=false;
+u.rows.forEach(r=>{const typ=xs(r[c.y]),k=xs(r[c.k]),zw=xs(r[c.z]);let h=xt(r[c.t]);if(!h)h=last||[0,0];if(last&&(h[0]*60+h[1])<(last[0]*60+last[1]))bad=true;last=h;const zeit=dt(h),adr=xs(r[c.a]);
+if(typ==='Start')st.push({typ:'Start',zeit,name:'',adr,zweck:''});
+else if(typ==='Ziel')st.push({typ:'Ende',zeit,name:'',adr,zweck:''});
+else if(typ==='Firma'||k.toLowerCase()==='firma')st.push({typ:'Firma',zeit,name:'Trendfloor',adr,zweck:zw});
+else if(typ==='Baustelle')st.push({typ:'Baustelle',zeit,name:k,adr,zweck:zw})});
+if(st.length>2&&st[st.length-1].typ==='Ende'){const m=st.slice(1,-1).sort((x,y)=>x.zeit<y.zeit?-1:x.zeit>y.zeit?1:0);st.splice(1,m.length,...m);bad=st.some((x,i)=>i&&x.zeit<st[i-1].zeit)}
+if(st[st.length-1].typ!=='Ende'){st.push({typ:'Ende',zeit:st[st.length-1].zeit,name:'',adr:st[0].adr,zweck:''});W.push(ld(u.d)+': Ziel fehlte – Ende = Startadresse gesetzt')}
+const k0=xs(S0[c.k]),z0=xs(S0[c.z]),tg=st.slice(1).find(x=>x.typ!=='Firma'&&!x.name&&!x.zweck)||st.slice(1).find(x=>x.typ!=='Firma'&&!x.name),tz=st.slice(1).find(x=>x.typ!=='Firma'&&!x.zweck);
+if(k0){if(tg&&k0.toLowerCase()!=='firma')tg.name=k0;else no.push('Kunde: '+k0)}
+if(z0){if(tz)tz.zweck=z0;else no.push('Zweck: '+z0)}
+const nz=xs(S0[c.n]);if(nz)no.unshift(nz);if(bad)W.push(ld(u.d)+': Uhrzeiten nicht in Reihenfolge');
+let fa=xs(S0[c.f]);if(fa.toLowerCase()===String(S.set.fahrer).toLowerCase())fa=S.set.fahrer;
+out.push({fahrer:fa||S.set.fahrer,bf:['',''],aus:false,kmS:xn(S0[c.s])||'',kmE:xn(S0[c.e])||'',fertig:true,st,notiz:no.join(' · ')||undefined})});return{items:out,warn:W}}
+function impTanken(R){const H=(R[0]||[]).map(xs),ix=n=>H.indexOf(n),c={d:ix('Datum'),l:ix('Liter'),k:ix('Kilometerstand'),p:ix('Preis pro Liter'),g:ix('Gesamt'),o:ix('Tankstelle'),n:ix('Notiz')},out=[];
+R.slice(1).forEach(r=>{r=r||[];const d=xd(r[c.d]),l=xn(r[c.l]);if(!d||!l)return;let q=xn(r[c.p]),g=xn(r[c.g]);if(!g&&q)g=l*q;if(!q&&g)q=g/l;let o=xs(r[c.o]);const nz=xs(r[c.n]),e={typ:'Tanken',ts:d.toISOString(),ort:o,km:xn(r[c.k])||'',l,lp:q||0,ges:g||0,ex:[]};
+if(nz){if(!o)e.ort=nz;else e.ex.push({b:nz,s:0})}out.push(e)});return{items:out,warn:[]}}
+async function imp(files){files=[...files||[]];if(!files.length)return;let F=[],T=[],W=[],bad=[];
+for(const f of files){try{const R=await xrd(f),H=(R[0]||[]).map(xs);if(H.includes('Typ')&&H.includes('Uhrzeit')){const o=impFahrten(R);F=F.concat(o.items);W=W.concat(o.warn)}else if(H.includes('Liter')&&H.includes('Kilometerstand')){T=T.concat(impTanken(R).items)}else bad.push(f.name)}catch(e){bad.push(f.name)}}
+const dk=new Set(S.tage.map(t=>ld(new Date(t.st[0].zeit)))),nf=F.filter(t=>!dk.has(ld(new Date(t.st[0].zeit)))),
+dup=(x,y)=>ld(new Date(x.ts))===ld(new Date(y.ts))&&((x.km&&x.km===y.km)||Math.abs(x.l-y.l)<0.05),nt=T.filter(t=>!S.aus.some(a=>a.typ==='Tanken'&&dup(a,t))),
+rg=a=>a.length?ld(new Date(a.map(t=>t.st[0].zeit).sort()[0])).split('-').reverse().join('.')+' – '+ld(new Date(a.map(t=>t.st[0].zeit).sort().pop())).split('-').reverse().join('.'):'';
+D.innerHTML='<h3>Import aus altem Fahrtenbuch</h3>'+(F.length?'<p><b>'+nf.length+' Fahrten</b> werden neu angelegt'+(nf.length?' ('+rg(nf)+')':'')+'.<br><span class="mu">'+(F.length-nf.length)+' Tage sind schon vorhanden und werden übersprungen.</span></p>':'')+(T.length?'<p><b>'+nt.length+' Tankungen</b> werden neu angelegt.<br><span class="mu">'+(T.length-nt.length)+' schon vorhanden (übersprungen).</span></p>':'')+(bad.length?'<p class="mu" style="color:#ffb4a8">Nicht erkannt: '+bad.map(esc).join(', ')+'</p>':'')+(W.length?'<p class="mu">Bitte später prüfen:<br>'+W.slice(0,8).map(esc).join('<br>')+(W.length>8?'<br>… und '+(W.length-8)+' weitere':'')+'</p>':'')+
+((nf.length||nt.length)?'<p class="mu">Vorher wird automatisch ein Backup gespeichert. Vorhandene Daten bleiben unverändert.</p>':'<p class="mu">Es gibt nichts Neues zu importieren.</p>')+'<div class="g"><button class="b s" id="x">Abbrechen</button>'+((nf.length||nt.length)?'<button class="b" id="ok">Importieren</button>':'')+'</div>';D.showModal();$('#x').onclick=()=>D.close();
+if($('#ok'))$('#ok').onclick=()=>{try{bk()}catch(e){}let i=0;const id0=Date.now();
+nf.forEach(t=>{t.id=id0+(i++);S.tage.push(t);t.st.forEach(s=>{if(s.typ==='Baustelle'&&s.adr){const e=S.bs[s.adr]||(S.bs[s.adr]={t:0,w:[]});e.t=Math.max(e.t,Date.parse(s.zeit));if(s.name&&!e.w.includes(s.name))e.w.push(s.name)}})});
+nt.forEach(t=>{t.id=id0+(i++);S.aus.push(t)});
+S.tage.sort((a,b)=>a.st[0].zeit<b.st[0].zeit?-1:1);S.aus.sort((a,b)=>a.ts<b.ts?-1:1);save();D.close();render();msg('Import fertig: '+nf.length+' Fahrten, '+nt.length+' Tankungen')}}
+
 function einst(){const s=S.set;return '<div class="card"><label>Standard-Fahrer</label><input value="'+esc(s.fahrer)+'" onchange="sv(\'fahrer\',this.value)">'+
 '<label>Zuhause (falls GPS fehlt)</label><input value="'+esc(s.home)+'" onchange="sv(\'home\',this.value)">'+
 '<label>Firma</label><input value="'+esc(s.firma)+'" onchange="sv(\'firma\',this.value)">'+
-'<label>Kollegen (einer pro Zeile)</label><textarea rows="5" onchange="sv(\'kollegen\',this.value)">'+esc(s.kollegen)+'</textarea>'+
-'<label>Zwecke (einer pro Zeile)</label><textarea rows="6" onchange="sv(\'zwecke\',this.value)">'+esc(s.zwecke)+'</textarea><label>Lieferanten (Name | Adresse, einer pro Zeile)</label><textarea rows="6" onchange="sv(\'lief\',this.value)">'+esc(s.lief)+'</textarea></div>'+
-'<div class="card"><button class="b s" onclick="clean()">Alte Baustellen-Adressen aufräumen</button><button class="b s" onclick="bk()">Backup speichern</button><label>Backup laden</label><input type="file" accept=".json" onchange="rs(this.files[0])"></div>'}
+(Z()?'<label>Kollegen</label><div class="mu" style="margin:2px 0 10px">Kommen aus der Zeiterfassung (Einstellungen › Arbeitskollegen): '+(kol().map(esc).join(', ')||'noch keine')+'</div>':'<label>Kollegen (einer pro Zeile)</label><textarea rows="5" onchange="sv(\'kollegen\',this.value)">'+esc(s.kollegen)+'</textarea>')+
+'<label>Zwecke (einer pro Zeile)</label><textarea rows="6" onchange="sv(\'zwecke\',this.value)">'+esc(s.zwecke)+'</textarea></div><div class="card"><label style="display:flex;gap:10px;align-items:center;margin:0"><input type="checkbox" style="width:auto" '+(S.set.homeAfterStart!==false?'checked':'')+' onchange="sv(\'homeAfterStart\',this.checked)"> Nach „▶ Start“ automatisch zurück zur Startseite</label></div><div class="card"><button class="b" onclick="lfm(\'mat\')">🏪 Lieferanten verwalten ('+LF().length+')</button><div class="mu">'+(Z()?'Gemeinsame Liste mit der Zeiterfassung (dort: Projekte &amp; Lieferanten). ':'')+'Material, Tankstellen und Werkstätten – getrennt von den Kunden.</div></div>'+
+'<div class="card"><button class="b s" onclick="clean()">Alte Baustellen-Adressen aufräumen</button><button class="b s" onclick="bk()">Backup speichern</button><label>Backup laden</label><input type="file" accept=".json" onchange="rs(this.files[0])"></div><div class="card"><label>Daten aus dem alten Fahrtenbuch importieren (Excel .xlsx – Fahrten und/oder Tankungen)</label><input type="file" accept=".xlsx" multiple onchange="imp(this.files);this.value=\'\'"></div>'}
 const fm=(n,d)=>(+n).toFixed(d).replace('.',','),pn=v=>parseFloat(String(v).replace(',','.'))||0,ld=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),mkts=(d,t)=>{const a=d.split('-').map(Number),h=(t||'00:00').split(':').map(Number);return new Date(a[0],a[1]-1,a[2],h[0],h[1]).toISOString()};
 const conf=(h,fn)=>{D.innerHTML='<h3>'+h+'</h3><div class="g"><button class="b s" id="x">Abbrechen</button><button class="b r" id="ok">Löschen</button></div>';if(!D.open)D.showModal();$('#x').onclick=()=>D.close();$('#ok').onclick=()=>{fn();save();D.close();render()}};
 const btns=e=>'<div id="e" style="display:none;color:#ffb4a8;margin:4px 0"></div><div class="g"><button class="b s" id="x">Abbrechen</button><button class="b" id="ok">Speichern</button></div>'+(e.id?'<button class="b r" id="dl">Eintrag löschen</button>':'');
@@ -199,30 +286,31 @@ const put=r=>{S.aus=S.aus.filter(x=>x.id!==r.id);S.aus.push(r);save();D.close();
 const xr=x=>'<div class="g" style="grid-template-columns:2fr 1fr;gap:6px"><input data-f="b" placeholder="z. B. AdBlue" value="'+esc(x.b)+'"><input data-f="s" inputmode="decimal" placeholder="Betrag €" value="'+(x.s?fm(x.s,2):'')+'"></div>';
 const ed=id=>{const x=S.aus.find(y=>y.id===id);x.typ==='Tanken'?tank(id):term(x.typ,id)};
 function tank(id){const e=S.aus.find(x=>x.id===id)||{},p=e.ts?new Date(e.ts):new Date(),lk=[...S.tage].reverse().find(t=>t.kmE),sn=[...new Set(S.aus.map(x=>x.ort).filter(Boolean))];let o=[];
-D.innerHTML='<h3>Tanken</h3><div class="g"><div><label>Datum</label><input id="td" type="date" value="'+ld(p)+'"></div><div><label>Uhrzeit</label><input id="tt" type="time" value="'+tstr(p)+'"></div></div><label>Tankstelle</label><input id="to" list="sl" autocomplete="off" value="'+esc(e.ort)+'"><datalist id="sl">'+sn.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist><label>Kilometerstand</label><input id="tk" type="number" inputmode="numeric" value="'+(e.km||(lk?lk.kmE:''))+'"><div class="g"><div><label>Liter</label><input id="tl" inputmode="decimal" value="'+(e.l?fm(e.l,2):'')+'"></div><div><label>Literpreis €</label><input id="tp" inputmode="decimal" value="'+(e.lp?fm(e.lp,3):'')+'"></div></div><label>Gesamtbetrag €</label><input id="tg" inputmode="decimal" value="'+(e.ges?fm(e.ges,2):'')+'"><div class="sh" style="margin:10px 0 4px">ZUSÄTZLICHE EINKÄUFE</div><div id="xs">'+(e.ex||[]).map(xr).join('')+'</div><button class="b s" id="xa" style="padding:6px">+ Einkauf hinzufügen</button><div class="mu" id="xt"></div>'+btns(e);
+D.innerHTML='<h3>Tanken</h3><div class="g"><div><label>Datum</label><input id="td" type="date" value="'+ld(p)+'"></div><div><label>Uhrzeit</label><input id="tt" type="time" value="'+tstr(p)+'"></div></div><label>Tankstelle</label>'+lsel('tank')+'<input id="to" list="sl" autocomplete="off" value="'+esc(e.ort)+'"><datalist id="sl">'+sn.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist><label>Adresse (optional)</label><input id="ta" autocomplete="off" value="'+esc(e.adr||'')+'"><label>Kilometerstand</label><input id="tk" type="number" inputmode="numeric" value="'+(e.km||(lk?lk.kmE:''))+'"><div class="g"><div><label>Liter</label><input id="tl" inputmode="decimal" value="'+(e.l?fm(e.l,2):'')+'"></div><div><label>Literpreis €</label><input id="tp" inputmode="decimal" value="'+(e.lp?fm(e.lp,3):'')+'"></div></div><label>Gesamtbetrag €</label><input id="tg" inputmode="decimal" value="'+(e.ges?fm(e.ges,2):'')+'"><div class="sh" style="margin:10px 0 4px">ZUSÄTZLICHE EINKÄUFE</div><div id="xs">'+(e.ex||[]).map(xr).join('')+'</div><button class="b s" id="xa" style="padding:6px">+ Einkauf hinzufügen</button><div class="mu" id="xt"></div>'+btns(e);
 D.showModal();$('#x').onclick=()=>D.close();if(e.id)$('#dl').onclick=()=>conf('Eintrag löschen?',()=>{S.aus=S.aus.filter(x=>x.id!==e.id)});
 $('#xa').onclick=()=>$('#xs').insertAdjacentHTML('beforeend',xr({}));
 D.oninput=()=>{const t=$('#xt');if(!t)return;const g=pn($('#tg').value),s=[...D.querySelectorAll('#xs .g')].reduce((a,r)=>a+pn(r.children[1].value),0);t.textContent=s?'Kraftstoff '+fm(g,2)+' € + Einkäufe '+fm(s,2)+' € = '+fm(g+s,2)+' €':''};D.oninput();
 ['tl','tp','tg'].forEach(i=>$('#'+i).oninput=()=>{o=o.filter(x=>x!==i);o.push(i);if(o.length<2)return;const w=['tl','tp','tg'].find(x=>!o.slice(-2).includes(x)),l=pn($('#tl').value),q=pn($('#tp').value),g=pn($('#tg').value);
 if(w==='tg'&&l&&q)$('#tg').value=fm(l*q,2);else if(w==='tp'&&l&&g)$('#tp').value=fm(g/l,3);else if(w==='tl'&&q&&g)$('#tl').value=fm(g/q,2)});
 $('#ok').onclick=()=>{const l=pn($('#tl').value),q=pn($('#tp').value),g=pn($('#tg').value);if(!l||!(q||g)){msg('Bitte Liter und Literpreis oder Gesamtbetrag angeben');return}
-put({id:e.id||Date.now(),typ:'Tanken',ts:mkts($('#td').value||ld(new Date()),$('#tt').value),ort:$('#to').value.trim(),km:pn($('#tk').value)||'',l,lp:q||g/l,ges:g||l*q,ex:[...D.querySelectorAll('#xs .g')].map(r=>({b:r.children[0].value.trim(),s:pn(r.children[1].value)})).filter(y=>y.b||y.s)})}}
+put({id:e.id||Date.now(),typ:'Tanken',ts:mkts($('#td').value||ld(new Date()),$('#tt').value),ort:$('#to').value.trim(),adr:$('#ta').value.trim(),km:pn($('#tk').value)||'',l,lp:q||g/l,ges:g||l*q,ex:[...D.querySelectorAll('#xs .g')].map(r=>({b:r.children[0].value.trim(),s:pn(r.children[1].value)})).filter(y=>y.b||y.s)})}}
 function term(typ,id){const e=S.aus.find(x=>x.id===id)||{},p=e.ts?new Date(e.ts):new Date();
-D.innerHTML='<h3>'+typ+'</h3><div class="g"><div><label>Termin Datum</label><input id="td" type="date" value="'+ld(p)+'"></div><div><label>Uhrzeit</label><input id="tt" type="time" value="'+(e.ts&&(p.getHours()||p.getMinutes())?tstr(p):'')+'"></div></div><label>Ort / Werkstatt</label><input id="to" value="'+esc(e.ort)+'"><label>Notiz</label><textarea id="tn" rows="4">'+esc(e.notiz)+'</textarea><label><input id="tx" type="checkbox" style="width:auto"'+(e.x?' checked':'')+'> Erledigt</label>'+btns(e);
+D.innerHTML='<h3>'+typ+'</h3><div class="g"><div><label>Termin Datum</label><input id="td" type="date" value="'+ld(p)+'"></div><div><label>Uhrzeit</label><input id="tt" type="time" value="'+(e.ts&&(p.getHours()||p.getMinutes())?tstr(p):'')+'"></div></div><label>Ort / Werkstatt</label>'+lsel('werk')+'<input id="to" value="'+esc(e.ort)+'"><label>Adresse (optional)</label><input id="ta" autocomplete="off" value="'+esc(e.adr||'')+'"><label>Notiz</label><textarea id="tn" rows="4">'+esc(e.notiz)+'</textarea><label><input id="tx" type="checkbox" style="width:auto"'+(e.x?' checked':'')+'> Erledigt</label>'+btns(e);
 D.showModal();$('#x').onclick=()=>D.close();if(e.id)$('#dl').onclick=()=>conf('Eintrag löschen?',()=>{S.aus=S.aus.filter(x=>x.id!==e.id)});
-$('#ok').onclick=()=>{if(!$('#td').value){msg('Bitte Datum angeben');return}put({id:e.id||Date.now(),typ,ts:mkts($('#td').value,$('#tt').value),ort:$('#to').value.trim(),notiz:$('#tn').value.trim(),x:$('#tx').checked})}}
+$('#ok').onclick=()=>{if(!$('#td').value){msg('Bitte Datum angeben');return}put({id:e.id||Date.now(),typ,ts:mkts($('#td').value,$('#tt').value),ort:$('#to').value.trim(),adr:$('#ta').value.trim(),notiz:$('#tn').value.trim(),x:$('#tx').checked})}}
 async function expT(){const R=[['Datum','Uhrzeit','Tankstelle','km-Stand','Liter','Literpreis EUR','Gesamtbetrag EUR','Zusätzliche Einkäufe','Summe Einkäufe EUR']];[...S.aus].filter(x=>x.typ==='Tanken').sort((a,b)=>a.ts<b.ts?-1:1).forEach(x=>{const d=new Date(x.ts);R.push([dstr(d),tstr(d),x.ort,x.km,fm(x.l,2),fm(x.lp,3),fm(x.ges,2),(x.ex||[]).map(y=>y.b+' '+fm(y.s,2)).join(', '),fm((x.ex||[]).reduce((a,y)=>a+y.s,0),2)])});
 const f=new File(['\ufeff'+R.map(r=>r.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(';')).join('\r\n')],'Tankliste.csv',{type:'text/csv'});
 if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Tankliste'});return}catch(e){if(e.name==='AbortError')return}}
 const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}
 function ausg(){const z=new Date();z.setHours(0,0,0,0);const A=[...S.aus].sort((a,b)=>a.ts<b.ts?1:-1),up=S.aus.filter(x=>x.typ!=='Tanken'&&!x.x&&x.ts>=z.toISOString()).sort((a,b)=>a.ts<b.ts?-1:1),
 vb=x=>{const v=S.aus.filter(y=>y.typ==='Tanken'&&y.km&&x.km&&y.km<x.km).sort((a,b)=>b.km-a.km)[0];return v?' · '+fm(x.l/(x.km-v.km)*100,1)+' l/100 km':''},
-row=x=>{const d=new Date(x.ts),h=d.getHours()||d.getMinutes();return '<div class="row" onclick="ed('+x.id+')"><b>'+dstr(d)+(h?' '+tstr(d):'')+' · '+x.typ+'</b>'+(x.typ==='Tanken'?'<b style="float:right">'+fm(x.ges,2)+' €</b><div class="mu">'+esc(x.ort)+' · '+fm(x.l,2)+' l · '+fm(x.lp,3)+' €/l'+(x.km?' · '+x.km+' km':'')+vb(x)+'</div>'+((x.ex||[]).length?'<div class="mu">+ '+x.ex.map(y=>esc(y.b)+(y.s?' '+fm(y.s,2)+' €':'')).join(', ')+'</div>':''):'<div class="mu">'+esc(x.ort)+(x.notiz?' · '+esc(x.notiz):'')+(x.x?' · erledigt':'')+'</div>')+'</div>'};
+row=x=>{const d=new Date(x.ts),h=d.getHours()||d.getMinutes();return '<div class="row" onclick="ed('+x.id+')"><b>'+dstr(d)+(h?' '+tstr(d):'')+' · '+x.typ+'</b>'+(x.typ==='Tanken'?'<b style="float:right">'+fm(x.ges,2)+' €</b><div class="mu">'+esc(x.ort)+' · '+fm(x.l,2)+' l · '+fm(x.lp,3)+' €/l'+(x.km?' · '+x.km+' km':'')+vb(x)+'</div>'+(x.adr?'<div class="mu">📍 '+esc(x.adr)+'</div>':'')+((x.ex||[]).length?'<div class="mu">+ '+x.ex.map(y=>esc(y.b)+(y.s?' '+fm(y.s,2)+' €':'')).join(', ')+'</div>':''):'<div class="mu">'+esc(x.ort)+(x.notiz?' · '+esc(x.notiz):'')+(x.x?' · erledigt':'')+'</div>'+(x.adr?'<div class="mu">📍 '+esc(x.adr)+'</div>':''))+'</div>'};
 return '<div class="sh">NEUE AUSGABE HINZUFÜGEN</div><div style="display:grid;grid-template-columns:repeat(3,1fr)"><button class="tl" onclick="tank()"><i>⛽</i>Tanken</button><button class="tl" onclick="term(\'Reifen\')"><i>🛞</i>Reifen</button><button class="tl" onclick="term(\'Werkstatt\')"><i>🔧</i>Werkstatt</button></div>'+(up.length?'<div class="sh">ANSTEHENDE TERMINE</div><div class="card">'+up.map(row).join('')+'</div>':'')+'<div class="sh">LETZTE AUSGABEN</div><div class="card">'+(A.length?A.slice(0,8).map(row).join(''):'<span class="mu">Noch keine Ausgaben angelegt.</span>')+'</div><button class="b s" onclick="expT()">Tankliste als CSV</button>'}
 function render(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));$('#m').innerHTML={heute,aus:ausg,buch,set:einst}[tab]()}
 $('nav').onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;render();scrollTo(0,0)}};
+(function(){const z=Z();if(!z||S.lfz)return;z.lf=z.lf||[];(S.lf||[]).forEach(x=>{if(!z.lf.some(y=>y.t===x.t&&String(y.n).toLowerCase()===String(x.n).toLowerCase()))z.lf.push({id:x.id,t:x.t,n:x.n,a:x.a||'',tel:x.tel||'',info:x.info||''})});S.lfz=1;lsv()})();
 render();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+
 </script></body></html>
