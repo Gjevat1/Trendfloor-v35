@@ -268,17 +268,43 @@ dup=(x,y)=>ld(new Date(x.ts))===ld(new Date(y.ts))&&((x.km&&x.km===y.km)||Math.a
 rg=a=>a.length?ld(new Date(a.map(t=>t.st[0].zeit).sort()[0])).split('-').reverse().join('.')+' – '+ld(new Date(a.map(t=>t.st[0].zeit).sort().pop())).split('-').reverse().join('.'):'';
 D.innerHTML='<h3>Import aus altem Fahrtenbuch</h3>'+(F.length?'<p><b>'+nf.length+' Fahrten</b> werden neu angelegt'+(nf.length?' ('+rg(nf)+')':'')+'.<br><span class="mu">'+(F.length-nf.length)+' Tage sind schon vorhanden und werden übersprungen.</span></p>':'')+(T.length?'<p><b>'+nt.length+' Tankungen</b> werden neu angelegt.<br><span class="mu">'+(T.length-nt.length)+' schon vorhanden (übersprungen).</span></p>':'')+(bad.length?'<p class="mu" style="color:#ffb4a8">Nicht erkannt: '+bad.map(esc).join(', ')+'</p>':'')+(W.length?'<p class="mu">Bitte später prüfen:<br>'+W.slice(0,8).map(esc).join('<br>')+(W.length>8?'<br>… und '+(W.length-8)+' weitere':'')+'</p>':'')+
 ((nf.length||nt.length)?'<p class="mu">Vorher wird automatisch ein Backup gespeichert. Vorhandene Daten bleiben unverändert.</p>':'<p class="mu">Es gibt nichts Neues zu importieren.</p>')+'<div class="g"><button class="b s" id="x">Abbrechen</button>'+((nf.length||nt.length)?'<button class="b" id="ok">Importieren</button>':'')+'</div>';D.showModal();$('#x').onclick=()=>D.close();
-if($('#ok'))$('#ok').onclick=()=>{try{bk()}catch(e){}let i=0;const id0=Date.now();
+if($('#ok'))$('#ok').onclick=()=>{try{bk();window._bk=Date.now()}catch(e){}let i=0;const id0=Date.now();
 nf.forEach(t=>{t.id=id0+(i++);S.tage.push(t);t.st.forEach(s=>{if(s.typ==='Baustelle'&&s.adr){const e=S.bs[s.adr]||(S.bs[s.adr]={t:0,w:[]});e.t=Math.max(e.t,Date.parse(s.zeit));if(s.name&&!e.w.includes(s.name))e.w.push(s.name)}})});
 nt.forEach(t=>{t.id=id0+(i++);S.aus.push(t)});
-S.tage.sort((a,b)=>a.st[0].zeit<b.st[0].zeit?-1:1);S.aus.sort((a,b)=>a.ts<b.ts?-1:1);save();D.close();render();msg('Import fertig: '+nf.length+' Fahrten, '+nt.length+' Tankungen')}}
+S.tage.sort((a,b)=>a.st[0].zeit<b.st[0].zeit?-1:1);S.aus.sort((a,b)=>a.ts<b.ts?-1:1);save();D.close();render();msg('Import fertig: '+nf.length+' Fahrten, '+nt.length+' Tankungen');if(Object.keys(nmSug().sg).length)setTimeout(nrm,400)}}
+
+/* ===== Kundennamen vereinheitlichen ===== */
+const nk=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const allSt=()=>S.tage.flatMap(t=>t.st).concat(S.priv.flatMap(p=>p.st||[]));
+function nmSug(){const c={};allSt().forEach(s=>{if(s.name)c[s.name]=(c[s.name]||0)+1});const N=Object.keys(c),g={},rep={},sg={};
+N.forEach(n=>{const k=nk(n)||n;(g[k]=g[k]||[]).push(n)});
+const emo=n=>/[^\p{L}\p{N}\s.,\-\/&()']/u.test(n)?1:0;
+Object.keys(g).forEach(k=>{g[k].sort((a,b)=>emo(a)-emo(b)||c[b]-c[a]||a.length-b.length||(a<b?-1:1));rep[k]=g[k][0]});
+const ks=Object.keys(rep),p1={};
+ks.forEach(k=>{const p=ks.filter(x=>x!==k&&k.startsWith(x+' ')).sort((a,b)=>b.length-a.length)[0];const tk=p||k;g[k].forEach(n=>{if(rep[tk]!==n)p1[n]=rep[tk]})});
+Object.keys(p1).forEach(n=>{let t=p1[n],i=0;while(p1[t]&&i++<10)t=p1[t];if(t!==n)sg[n]=t});
+return{c,N,sg}}
+function nrm(){const{c,N,sg}=nmSug();if(!N.length){msg('Keine Kundennamen vorhanden');return}
+const L=N.slice().sort((a,b)=>(sg[b]?1:0)-(sg[a]?1:0)||(nk(a)<nk(b)?-1:1)),ns=Object.keys(sg).length;
+D.innerHTML='<h3>Kundennamen vereinheitlichen</h3><p class="mu">'+(ns?ns+' Vorschläge (oben). Du kannst jeden Namen ändern oder unverändert lassen.':'Keine ähnlichen Namen gefunden. Du kannst trotzdem Namen zusammenführen.')+' Adressen, Zwecke und Kilometer bleiben unverändert, es wird nur der Name vereinheitlicht.</p>'+
+L.map(n=>'<div class="row"><b>'+esc(n)+'</b> <span class="mu">('+c[n]+'×)</span><select data-n="'+esc(n)+'"><option value="">bleibt so</option>'+N.filter(x=>x!==n).sort((a,b)=>nk(a)<nk(b)?-1:1).map(x=>'<option value="'+esc(x)+'"'+(sg[n]===x?' selected':'')+'>→ '+esc(x)+'</option>').join('')+'</select></div>').join('')+
+'<div class="g"><button class="b s" id="x">Abbrechen</button><button class="b" id="ok">Übernehmen</button></div>';
+D.showModal();$('#x').onclick=()=>D.close();
+$('#ok').onclick=()=>{const m={};D.querySelectorAll('select').forEach(s=>{if(s.value)m[s.dataset.n]=s.value});
+if(!Object.keys(m).length){D.close();return}
+const f=n=>{let i=0;while(m[n]&&i++<10)n=m[n];return n};
+try{if(Date.now()-(window._bk||0)>12e4){bk();window._bk=Date.now()}}catch(e){}
+let z=0;allSt().forEach(s=>{if(s.name&&m[s.name]){s.name=f(s.name);z++}});
+Object.keys(S.bs).forEach(a=>{const e=S.bs[a];e.w=[...new Set((e.w||[]).map(f))]});
+Object.keys(S.orte).forEach(k=>{const t=f(k);if(t!==k){if(!S.orte[t])S.orte[t]=S.orte[k];delete S.orte[k]}});
+save();D.close();render();msg(Object.keys(m).length+' Namen vereinheitlicht ('+z+' Einträge geändert)')}}
 
 function einst(){const s=S.set;return '<div class="card"><label>Standard-Fahrer</label><input value="'+esc(s.fahrer)+'" onchange="sv(\'fahrer\',this.value)">'+
 '<label>Zuhause (falls GPS fehlt)</label><input value="'+esc(s.home)+'" onchange="sv(\'home\',this.value)">'+
 '<label>Firma</label><input value="'+esc(s.firma)+'" onchange="sv(\'firma\',this.value)">'+
 (Z()?'<label>Kollegen</label><div class="mu" style="margin:2px 0 10px">Kommen aus der Zeiterfassung (Einstellungen › Arbeitskollegen): '+(kol().map(esc).join(', ')||'noch keine')+'</div>':'<label>Kollegen (einer pro Zeile)</label><textarea rows="5" onchange="sv(\'kollegen\',this.value)">'+esc(s.kollegen)+'</textarea>')+
 '<label>Zwecke (einer pro Zeile)</label><textarea rows="6" onchange="sv(\'zwecke\',this.value)">'+esc(s.zwecke)+'</textarea></div><div class="card"><label style="display:flex;gap:10px;align-items:center;margin:0"><input type="checkbox" style="width:auto" '+(S.set.homeAfterStart!==false?'checked':'')+' onchange="sv(\'homeAfterStart\',this.checked)"> Nach „▶ Start“ automatisch zurück zur Startseite</label></div><div class="card"><button class="b" onclick="lfm(\'mat\')">🏪 Lieferanten verwalten ('+LF().length+')</button><div class="mu">'+(Z()?'Gemeinsame Liste mit der Zeiterfassung (dort: Projekte &amp; Lieferanten). ':'')+'Material, Tankstellen und Werkstätten – getrennt von den Kunden.</div></div>'+
-'<div class="card"><button class="b s" onclick="clean()">Alte Baustellen-Adressen aufräumen</button><button class="b s" onclick="bk()">Backup speichern</button><label>Backup laden</label><input type="file" accept=".json" onchange="rs(this.files[0])"></div><div class="card"><label>Daten aus dem alten Fahrtenbuch importieren (Excel .xlsx – Fahrten und/oder Tankungen)</label><input type="file" accept=".xlsx" multiple onchange="imp(this.files);this.value=\'\'"></div>'}
+'<div class="card"><button class="b s" onclick="nrm()">Kundennamen vereinheitlichen</button><button class="b s" onclick="clean()">Alte Baustellen-Adressen aufräumen</button><button class="b s" onclick="bk()">Backup speichern</button><label>Backup laden</label><input type="file" accept=".json" onchange="rs(this.files[0])"></div><div class="card"><label>Daten aus dem alten Fahrtenbuch importieren (Excel .xlsx – Fahrten und/oder Tankungen)</label><input type="file" accept=".xlsx" multiple onchange="imp(this.files);this.value=\'\'"></div>'}
 const fm=(n,d)=>(+n).toFixed(d).replace('.',','),pn=v=>parseFloat(String(v).replace(',','.'))||0,ld=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),mkts=(d,t)=>{const a=d.split('-').map(Number),h=(t||'00:00').split(':').map(Number);return new Date(a[0],a[1]-1,a[2],h[0],h[1]).toISOString()};
 const conf=(h,fn)=>{D.innerHTML='<h3>'+h+'</h3><div class="g"><button class="b s" id="x">Abbrechen</button><button class="b r" id="ok">Löschen</button></div>';if(!D.open)D.showModal();$('#x').onclick=()=>D.close();$('#ok').onclick=()=>{fn();save();D.close();render()}};
 const btns=e=>'<div id="e" style="display:none;color:#ffb4a8;margin:4px 0"></div><div class="g"><button class="b s" id="x">Abbrechen</button><button class="b" id="ok">Speichern</button></div>'+(e.id?'<button class="b r" id="dl">Eintrag löschen</button>':'');
