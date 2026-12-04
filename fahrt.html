@@ -249,7 +249,7 @@ u.rows.forEach(r=>{const typ=xs(r[c.y]),k=xs(r[c.k]),zw=xs(r[c.z]);let h=xt(r[c.
 if(typ==='Start')st.push({typ:'Start',zeit,name:'',adr,zweck:''});
 else if(typ==='Ziel')st.push({typ:'Ende',zeit,name:'',adr,zweck:''});
 else if(typ==='Firma'||k.toLowerCase()==='firma')st.push({typ:'Firma',zeit,name:'Trendfloor',adr,zweck:zw});
-else if(typ==='Baustelle')st.push({typ:'Baustelle',zeit,name:k,adr,zweck:zw})});
+else if(typ==='Baustelle'){const sh=shopN(adr);if(sh)st.push({typ:'Material',zeit,name:sh,adr,zweck:'Material holen'+(k&&k.toLowerCase()!=='firma'?' ('+k+')':'')});else st.push({typ:'Baustelle',zeit,name:k,adr,zweck:zw})}});
 if(st.length>2&&st[st.length-1].typ==='Ende'){const m=st.slice(1,-1).sort((x,y)=>x.zeit<y.zeit?-1:x.zeit>y.zeit?1:0);st.splice(1,m.length,...m);bad=st.some((x,i)=>i&&x.zeit<st[i-1].zeit)}
 if(st[st.length-1].typ!=='Ende'){st.push({typ:'Ende',zeit:st[st.length-1].zeit,name:'',adr:st[0].adr,zweck:''});W.push(ld(u.d)+': Ziel fehlte – Ende = Startadresse gesetzt')}
 const k0=xs(S0[c.k]),z0=xs(S0[c.z]),tg=st.slice(1).find(x=>x.typ!=='Firma'&&!x.name&&!x.zweck)||st.slice(1).find(x=>x.typ!=='Firma'&&!x.name),tz=st.slice(1).find(x=>x.typ!=='Firma'&&!x.zweck);
@@ -281,7 +281,7 @@ N.forEach(n=>{const k=nk(n)||n;(g[k]=g[k]||[]).push(n)});
 const emo=n=>/[^\p{L}\p{N}\s.,\-\/&()']/u.test(n)?1:0;
 Object.keys(g).forEach(k=>{g[k].sort((a,b)=>emo(a)-emo(b)||c[b]-c[a]||a.length-b.length||(a<b?-1:1));rep[k]=g[k][0]});
 const ks=Object.keys(rep),p1={};
-ks.forEach(k=>{const p=ks.filter(x=>x!==k&&k.startsWith(x+' ')).sort((a,b)=>b.length-a.length)[0];const tk=p||k;g[k].forEach(n=>{if(rep[tk]!==n)p1[n]=rep[tk]})});
+ks.forEach(k=>{const p=ks.filter(x=>x!==k&&k.startsWith(x+' ')).sort((a,b)=>b.length-a.length)[0];const tk=p||k;g[k].forEach(n=>{if(rep[tk]!==n&&!(p&&n.includes('/')))p1[n]=rep[tk]})});
 Object.keys(p1).forEach(n=>{let t=p1[n],i=0;while(p1[t]&&i++<10)t=p1[t];if(t!==n)sg[n]=t});
 return{c,N,sg}}
 function nrm(){const{c,N,sg}=nmSug();if(!N.length){msg('Keine Kundennamen vorhanden');return}
@@ -299,12 +299,20 @@ Object.keys(S.bs).forEach(a=>{const e=S.bs[a];e.w=[...new Set((e.w||[]).map(f))]
 Object.keys(S.orte).forEach(k=>{const t=f(k);if(t!==k){if(!S.orte[t])S.orte[t]=S.orte[k];delete S.orte[k]}});
 save();D.close();render();msg(Object.keys(m).length+' Namen vereinheitlicht ('+z+' Einträge geändert)')}}
 
+/* ===== Einkaufsstopps erkennen ===== */
+const SHOPS=['bauhaus','obi','hornbach','wurth','efr','frischeis','toom','baumarkt','lagerhaus','metro','bellaflor','leroy merlin','hofer','spar','eurospar','interspar','billa','lidl','bipa','dm','mpreis','ikea','xxxlutz','holzhandel'];
+const shopN=adr=>{const f=String(adr||'').split(',')[0].trim(),n=nk(f);if(!n||/^\d/.test(f))return'';const L=SHOPS.concat((typeof LF==='function'?LF():[]).filter(x=>x.t==='mat').map(x=>nk(x.n)));return L.some(w=>w&&(n===w||n.startsWith(w+' ')))?f:''};
+function shp(){const l=[];S.tage.forEach(t=>t.st.forEach(s=>{if(s.typ==='Baustelle'&&shopN(s.adr))l.push(s)}));
+if(!l.length){msg('Keine Einkaufsstopps gefunden');return}
+try{if(Date.now()-(window._bk||0)>12e4){bk();window._bk=Date.now()}}catch(e){}
+l.forEach(s=>{const k=s.name;s.typ='Material';s.name=shopN(s.adr);s.zweck='Material holen'+(k?' ('+k+')':'')});
+save();render();msg(l.length+' Einkaufsstopps als „Material holen“ markiert')}
 function einst(){const s=S.set;return '<div class="card"><label>Standard-Fahrer</label><input value="'+esc(s.fahrer)+'" onchange="sv(\'fahrer\',this.value)">'+
 '<label>Zuhause (falls GPS fehlt)</label><input value="'+esc(s.home)+'" onchange="sv(\'home\',this.value)">'+
 '<label>Firma</label><input value="'+esc(s.firma)+'" onchange="sv(\'firma\',this.value)">'+
 (Z()?'<label>Kollegen</label><div class="mu" style="margin:2px 0 10px">Kommen aus der Zeiterfassung (Einstellungen › Arbeitskollegen): '+(kol().map(esc).join(', ')||'noch keine')+'</div>':'<label>Kollegen (einer pro Zeile)</label><textarea rows="5" onchange="sv(\'kollegen\',this.value)">'+esc(s.kollegen)+'</textarea>')+
 '<label>Zwecke (einer pro Zeile)</label><textarea rows="6" onchange="sv(\'zwecke\',this.value)">'+esc(s.zwecke)+'</textarea></div><div class="card"><label style="display:flex;gap:10px;align-items:center;margin:0"><input type="checkbox" style="width:auto" '+(S.set.homeAfterStart!==false?'checked':'')+' onchange="sv(\'homeAfterStart\',this.checked)"> Nach „▶ Start“ automatisch zurück zur Startseite</label></div><div class="card"><button class="b" onclick="lfm(\'mat\')">🏪 Lieferanten verwalten ('+LF().length+')</button><div class="mu">'+(Z()?'Gemeinsame Liste mit der Zeiterfassung (dort: Projekte &amp; Lieferanten). ':'')+'Material, Tankstellen und Werkstätten – getrennt von den Kunden.</div></div>'+
-'<div class="card"><button class="b s" onclick="nrm()">Kundennamen vereinheitlichen</button><button class="b s" onclick="clean()">Alte Baustellen-Adressen aufräumen</button><button class="b s" onclick="bk()">Backup speichern</button><label>Backup laden</label><input type="file" accept=".json" onchange="rs(this.files[0])"></div><div class="card"><label>Daten aus dem alten Fahrtenbuch importieren (Excel .xlsx – Fahrten und/oder Tankungen)</label><input type="file" accept=".xlsx" multiple onchange="imp(this.files);this.value=\'\'"></div>'}
+'<div class="card"><button class="b s" onclick="nrm()">Kundennamen vereinheitlichen</button><button class="b s" onclick="shp()">Einkaufsstopps erkennen</button><button class="b s" onclick="clean()">Alte Baustellen-Adressen aufräumen</button><button class="b s" onclick="bk()">Backup speichern</button><label>Backup laden</label><input type="file" accept=".json" onchange="rs(this.files[0])"></div><div class="card"><label>Daten aus dem alten Fahrtenbuch importieren (Excel .xlsx – Fahrten und/oder Tankungen)</label><input type="file" accept=".xlsx" multiple onchange="imp(this.files);this.value=\'\'"></div>'}
 const fm=(n,d)=>(+n).toFixed(d).replace('.',','),pn=v=>parseFloat(String(v).replace(',','.'))||0,ld=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),mkts=(d,t)=>{const a=d.split('-').map(Number),h=(t||'00:00').split(':').map(Number);return new Date(a[0],a[1]-1,a[2],h[0],h[1]).toISOString()};
 const conf=(h,fn)=>{D.innerHTML='<h3>'+h+'</h3><div class="g"><button class="b s" id="x">Abbrechen</button><button class="b r" id="ok">Löschen</button></div>';if(!D.open)D.showModal();$('#x').onclick=()=>D.close();$('#ok').onclick=()=>{fn();save();D.close();render()}};
 const btns=e=>'<div id="e" style="display:none;color:#ffb4a8;margin:4px 0"></div><div class="g"><button class="b s" id="x">Abbrechen</button><button class="b" id="ok">Speichern</button></div>'+(e.id?'<button class="b r" id="dl">Eintrag löschen</button>':'');
