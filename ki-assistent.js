@@ -1,5 +1,6 @@
-/* Trendfloor KI-Assistent v003
-   Neu: echte KI-Anbindung über deinen eigenen Cloudflare-Server (kostenloses Kontingent).
+/* Trendfloor KI-Assistent v004
+   v004: Mitarbeiter-Stunden (z. B. Marcel), Fahrtenbuch (km, Tankungen), Material und Regieberichte werden jetzt ausgewertet.
+   v003: echte KI-Anbindung über deinen eigenen Cloudflare-Server (kostenloses Kontingent).
    Die App ändert weiterhin keine Daten. Es liegt kein KI-Schlüssel in der App,
    nur Server-Adresse und Zugangscode (unter dem Zahnrad im Assistenten).
    Ohne Server oder ohne Internet antwortet weiter die lokale Stichwort-Version.
@@ -72,6 +73,58 @@ const TrendfloorKI = (() => {
     return found ? s : null;
   };
 
+
+  /* ---------- Mitarbeiter, Fahrtenbuch, Material, Regie (v004) ---------- */
+  const r2 = x => Math.round(x * 100) / 100;
+  const zOf = s => s.d.zeit || {};
+  const ownerName = z => txt((z.set || {}).name).trim() || 'Ich';
+  const isAbsence = (e, projects) => { const p = projectOf(e, projects); return !!(p && p.kind); };
+  const peopleOf = (e, z) => {
+    const set = new Set([ownerName(z)]);
+    (Array.isArray(e.colleagues) ? e.colleagues : []).forEach(c => { const n = typeof c === 'string' ? c : txt(c && c.name); if (n && n.trim()) set.add(n.trim()); });
+    return [...set];
+  };
+  const hoursByPerson = (entries, s) => {
+    const z = zOf(s), o = {};
+    entries.forEach(e => {
+      if (isAbsence(e, s.allProjects)) return;
+      const h = hoursOf(e); if (h === null) return;
+      peopleOf(e, z).forEach(n => { o[n] = (o[n] || 0) + h; });
+    });
+    return o;
+  };
+  const allPeople = s => { const z = zOf(s), set = new Set([ownerName(z)]); s.entries.forEach(e => peopleOf(e, z).forEach(n => set.add(n))); return [...set]; };
+  const lastMonth = () => { const n = new Date(), a = new Date(n.getFullYear(), n.getMonth() - 1, 1), b = new Date(n.getFullYear(), n.getMonth(), 0); return [iso(a), iso(b), 'Letzter Monat']; };
+  const allPeriods = () => { const P = periods(); return { Heute: P.heute, 'Diese Woche': P.woche, 'Dieser Monat': P.monat, 'Letzter Monat': lastMonth() }; };
+
+  const fahrtOf = s => { const f = s.d.fahrt || {}; return { tage: Array.isArray(f.tage) ? f.tage : [], priv: Array.isArray(f.priv) ? f.priv : [], aus: Array.isArray(f.aus) ? f.aus : [] }; };
+  const tripDate = t => { try { return iso(new Date(t.st[0].zeit)); } catch (_) { return ''; } };
+  const tsDate = ts => { try { const d = new Date(ts); return isNaN(d) ? '' : iso(d); } catch (_) { return ''; } };
+  const privKm = p => p.kmS !== undefined ? num(p.km) : (num(p.km) < 2000 ? num(p.km) : 0);
+  const tripKm = t => (t.kmS !== '' && t.kmS != null && t.kmE !== '' && t.kmE != null && num(t.kmE) >= num(t.kmS)) ? num(t.kmE) - num(t.kmS) : null;
+  function fahrtStats(s) {
+    const f = fahrtOf(s), m = {};
+    const M = k => (m[k] = m[k] || { tage: 0, km_tage: 0, km_privat: 0, tank_liter: 0, tank_euro: 0 });
+    f.tage.forEach(t => { const d = tripDate(t); if (!d) return; const km = tripKm(t); const o = M(d.slice(0, 7)); o.tage++; if (km !== null) o.km_tage += km; });
+    f.priv.forEach(p => { const d = tsDate(p.ts); if (!d) return; M(d.slice(0, 7)).km_privat += privKm(p); });
+    f.aus.filter(a => a.typ === 'Tanken').forEach(a => { const d = tsDate(a.ts); if (!d) return; const o = M(d.slice(0, 7)); o.tank_liter += num(a.l); o.tank_euro += num(a.ges); });
+    Object.values(m).forEach(o => { for (const k of Object.keys(o)) o[k] = r2(o[k]); });
+    return m;
+  }
+  const monthDE = k => { const p = k.split('-'); return p[1] + '/' + p[0]; };
+  const fmtKm = n => (Math.round(n * 10) / 10).toString().replace('.', ',') + ' km';
+
+  const matRows = s => {
+    const M = (s.d.material && s.d.material.s) || {}, out = [];
+    Object.keys(M).forEach(pid => {
+      const p = s.allProjects.find(x => String(x.id) === String(pid)), label = p ? projectLabel(p) : 'Projekt ' + pid;
+      (Array.isArray(M[pid]) ? M[pid] : []).forEach(r => out.push({ d: txt(r.d), projekt: label, n: txt(r.n), q: txt(r.q), u: txt(r.u) }));
+    });
+    return out.sort((a, b) => b.d.localeCompare(a.d));
+  };
+  const regieDate = r => String(r.to || r.from || r.createdAt || '').slice(0, 10);
+  const regieProject = (r, s) => { const p = s.allProjects.find(x => String(x.id) === String(r.projectId)); return p ? projectLabel(p) : ''; };
+
   /* ---------- Übersicht ---------- */
   function summary() {
     const d = data(), z = d.zeit || {}, projects = Array.isArray(z.projects) ? z.projects : [], entries = Array.isArray(z.entries) ? z.entries : [];
@@ -109,22 +162,39 @@ const TrendfloorKI = (() => {
     return matches.slice(0, 5).map(p => {
       const mine = s.entries.filter(e => { const q = projectOf(e, s.allProjects); return q && q === p; });
       const h = mine.length && anyHours(mine) ? ', ' + fmtH(sumHours(mine)) + ' gebucht' : '';
-      const lines = ['🏗 ' + projectLabel(p), p.client ? 'Kunde: ' + p.client : '', p.addr ? 'Adresse: ' + p.addr : '', 'Zeiteinträge: ' + mine.length + h].filter(Boolean);
+      const lines = ['🏗 ' + projectLabel(p), p.client ? 'Kunde: ' + p.client : '', p.addr ? 'Adresse: ' + p.addr : '', 'Zeiteinträge: ' + mine.length + h, 'Material: ' + matRows(s).filter(r => r.projekt === projectLabel(p)).length + ' Positionen', 'Regieberichte: ' + s.reports.filter(r => String(r.projectId) === String(p.id)).length].filter(Boolean);
       return lines.join('\n');
     }).join('\n\n');
   }
 
   function regieAnswer(s) {
     if (!s.reports.length) return 'Im Regiebericht-Modul sind keine Berichte gespeichert.';
-    const sorted = s.reports.slice().sort((a, b) => dateOf(b).localeCompare(dateOf(a))).slice(0, 5);
-    const title = r => txt(r.projekt) || txt(r.project) || txt(r.baustelle) || txt(r.name) || txt(r.title) || txt(r.nr) || 'Bericht';
-    return 'Im Regiebericht-Modul sind ' + s.reports.length + ' Berichte gespeichert. Die letzten:\n' + sorted.map(r => '• ' + dateDE(dateOf(r)) + ' · ' + title(r)).join('\n');
+    const sorted = s.reports.slice().sort((a, b) => regieDate(b).localeCompare(regieDate(a))).slice(0, 6);
+    return 'Im Regiebericht-Modul sind ' + s.reports.length + ' Berichte gespeichert. Die letzten:\n' + sorted.map(r =>
+      '• ' + (txt(r.number) ? 'Nr. ' + r.number + ' · ' : '') + dateDE(regieDate(r)) + ' · ' + (regieProject(r, s) || 'ohne Projekt') + (r.locked ? ' · unterschrieben' : '')).join('\n');
   }
 
   function kmAnswer(s) {
-    if (!s.trips.length) return 'Im Fahrtenbuch sind keine Tage gespeichert.';
-    const km = sumKey(s.trips, ['km', 'kilometer', 'strecke']);
-    return (s.trips.length === 1 ? 'Im Fahrtenbuch ist 1 Tagesdatensatz gespeichert.' : 'Im Fahrtenbuch sind ' + s.trips.length + ' Tagesdatensätze gespeichert.') + (km !== null ? '\nSumme der erfassten Kilometer: ' + (Math.round(km * 10) / 10).toString().replace('.', ',') + ' km' : '\nKilometerfelder konnte ich nicht erkennen. Schreib „Struktur“ und ich zeige dir die Feldnamen.');
+    const st = fahrtStats(s), keys = Object.keys(st).sort().slice(-3).reverse();
+    if (!keys.length) return 'Im Fahrtenbuch sind keine Fahrten gespeichert.';
+    return 'Fahrtenbuch (Kilometer laut Tachostand je Tag, Privatfahrten extra):\n' + keys.map(k => '• ' + monthDE(k) + ': ' + st[k].tage + ' Tage, ' + fmtKm(st[k].km_tage) + (st[k].km_privat ? ', privat ' + fmtKm(st[k].km_privat) : '')).join('\n');
+  }
+
+  function tankAnswer(s) {
+    const st = fahrtStats(s), keys = Object.keys(st).filter(k => st[k].tank_liter > 0).sort().slice(-3).reverse();
+    if (!keys.length) return 'Im Fahrtenbuch sind keine Tankungen gespeichert.';
+    return 'Tankungen:\n' + keys.map(k => '• ' + monthDE(k) + ': ' + (st[k].tank_liter + '').replace('.', ',') + ' Liter, ' + (st[k].tank_euro + '').replace('.', ',') + ' €').join('\n');
+  }
+
+  function personAnswer(s, who) {
+    const P = allPeriods();
+    return 'Stunden von ' + who + ' (ohne Urlaub/Krankenstand):\n' + Object.entries(P).map(([label, [a, b]]) => '• ' + label + ': ' + fmtH(hoursByPerson(entriesIn(s.entries, a, b), s)[who] || 0)).join('\n');
+  }
+
+  function materialAnswer(s) {
+    const rows = matRows(s);
+    if (!rows.length) return 'Im Materialschein sind keine Positionen gespeichert.';
+    return 'Im Materialschein sind ' + rows.length + ' Positionen in ' + s.materialProjects + ' Projekten gespeichert. Die letzten:\n' + rows.slice(0, 8).map(r => '• ' + dateDE(r.d) + ' · ' + r.projekt + ' · ' + r.n + (r.q ? ' · ' + r.q + ' ' + r.u : '')).join('\n');
   }
 
   function shapeAnswer(s) {
@@ -159,14 +229,16 @@ const TrendfloorKI = (() => {
         + (h ? '\n• Stunden diese Woche: ' + fmtH(sumHours(entriesIn(s.entries, P.woche[0], P.woche[1]))) + '\n• Stunden dieser Monat: ' + fmtH(sumHours(entriesIn(s.entries, P.monat[0], P.monat[1]))) : '')
         + '\n• Regieberichte: ' + s.reports.length + '\n• Material-Projekte: ' + s.materialProjects + '\n• Fahrtenbuch-Tage: ' + s.trips.length + '\n• To-do-Projekte: ' + s.todoProjects;
     }
+    const who = allPeople(s).find(n => n.length >= 3 && text.includes(n.toLowerCase()));
+    if (who && /stunde|zeit|arbeit|woche|monat|heute|gearbeitet/.test(text)) return personAnswer(s, who);
+    if (/tank|diesel|sprit|liter/.test(text)) return tankAnswer(s);
     if (/stunde|zeit|arbeitszeit|woche|monat|heute/.test(text)) return hoursAnswer(s, text);
     if (/projekt|baustelle/.test(text)) {
       const ps = s.projectsList;
       return ps.length ? (ps.length === 1 ? 'Du hast 1 gespeichertes Projekt:\n' : 'Du hast ' + ps.length + ' gespeicherte Projekte:\n') + ps.slice(0, 30).map(p => '• ' + projectLabel(p)).join('\n') + (ps.length > 30 ? '\n… und ' + (ps.length - 30) + ' weitere' : '') + '\n\nSchreib einen Projektnamen oder eine Nummer für Details.' : 'Ich finde derzeit keine gespeicherten Baustellenprojekte in der Zeiterfassung.';
     }
     if (/regie|bericht/.test(text)) return regieAnswer(s);
-    if (/material|schein/.test(text))
-      return 'Im Materialschein sind Daten zu ' + s.materialProjects + ' Projekten vorhanden. Die einzelnen Positionen können wir mit der nächsten Ausbaustufe gezielt durchsuchen.';
+    if (/material|schein/.test(text)) return materialAnswer(s);
     if (/fahrt|kilometer|km/.test(text)) return kmAnswer(s);
     if (/todo|to-do|aufgabe/.test(text))
       return 'Die To-do-Liste enthält Daten für ' + s.todoProjects + ' Projekte. In dieser Version nehme ich noch keine Änderungen an Aufgaben vor.';
@@ -195,27 +267,58 @@ const TrendfloorKI = (() => {
     return o;
   };
 
-  /* Kompakte Datenauswahl, die mit der Frage an die KI geht */
+  /* Kompakte Datenauswahl, die mit der Frage an die KI geht.
+     Summen werden hier fertig berechnet, damit die KI nicht selbst rechnen muss. */
   function buildContext() {
-    const s = summary(), P = periods(), now = new Date();
+    const s = summary(), z = zOf(s), now = new Date();
     const wd = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
     const ctx = {
       heute: iso(now) + ' (' + wd[now.getDay()] + ')',
-      anzahl: { projekte: s.projects, zeiteintraege: s.entries.length, regieberichte: s.reports.length, fahrtenbuch_tage: s.trips.length, material_projekte: s.materialProjects, todo_projekte: s.todoProjects },
-      projekte: s.projectsList.slice(0, 40).map(p => ({ nr: p.nr, name: p.name, kunde: p.client, adresse: p.addr }))
+      hinweis: 'Stunden sind Arbeitsstunden ohne Urlaub/Krankenstand. Nutze die fertigen Summen in mitarbeiter_stunden, stunden_pro_projekt_monat und fahrtenbuch_monate statt selbst zu rechnen. "ich" ist ' + ownerName(z) + '.',
+      anzahl: { projekte: s.projects, zeiteintraege: s.entries.length, regieberichte: s.reports.length, fahrtenbuch_tage: fahrtOf(s).tage.length, material_positionen: matRows(s).length },
+      projekte: s.projectsList.filter(p => !p.done).slice(0, 30).map(p => ({ nr: p.nr, name: p.name, kunde: p.client, adresse: p.addr }))
     };
-    if (anyHours(s.entries)) {
-      ctx.stunden_summen = {};
-      ['heute', 'woche', 'monat'].forEach(k => { ctx.stunden_summen[P[k][2]] = Math.round(sumHours(entriesIn(s.entries, P[k][0], P[k][1])) * 100) / 100; });
+    const P = allPeriods(), mh = {};
+    for (const [label, [a, b]] of Object.entries(P)) {
+      const per = hoursByPerson(entriesIn(s.entries, a, b), s), o = {};
+      Object.keys(per).forEach(n => { o[n] = r2(per[n]); });
+      mh[label + ' (' + dateDE(a) + '–' + dateDE(b) + ')'] = o;
     }
-    const since = iso(new Date(now.getTime() - 60 * 864e5));
-    ctx.zeiteintraege_letzte_60_tage = s.entries.filter(e => dateOf(e) >= since)
-      .sort((a, b) => dateOf(b).localeCompare(dateOf(a))).slice(0, 80).map(e => flat(e, s.allProjects));
-    ctx.regieberichte_letzte = s.reports.slice().sort((a, b) => dateOf(b).localeCompare(dateOf(a))).slice(0, 10).map(r => flat(r, s.allProjects));
-    ctx.fahrtenbuch_letzte = s.trips.slice(-15).map(t => slim(t, 300));
+    ctx.mitarbeiter_stunden = mh;
+    const pm = {}, pmEntries = entriesIn(s.entries, P['Dieser Monat'][0], P['Dieser Monat'][1]);
+    pmEntries.forEach(e => { if (isAbsence(e, s.allProjects)) return; const p = projectOf(e, s.allProjects), k = p ? projectLabel(p) : 'ohne Projekt', h = hoursOf(e); if (h !== null) pm[k] = r2((pm[k] || 0) + h); });
+    ctx.stunden_pro_projekt_monat = pm;
+
+    const since = iso(new Date(now.getTime() - 45 * 864e5));
+    ctx.zeiteintraege = s.entries.filter(e => dateOf(e) >= since).sort((a, b) => dateOf(b).localeCompare(dateOf(a))).slice(0, 60).map(e => {
+      const p = projectOf(e, s.allProjects), h = hoursOf(e), o = { datum: dateOf(e), projekt: p ? projectLabel(p) : '', stunden: h === null ? null : r2(h), mit: peopleOf(e, z).join(', ') };
+      if (Array.isArray(e.tasks) && e.tasks.length) o.arbeit = e.tasks.map(t => typeof t === 'string' ? t : txt(t && t.name)).filter(Boolean).join(', ').slice(0, 70);
+      if (txt(e.note)) o.notiz = e.note.slice(0, 50);
+      return o;
+    });
+
+    const f = fahrtOf(s), st = fahrtStats(s);
+    ctx.fahrtenbuch_monate = {};
+    Object.keys(st).sort().slice(-3).forEach(k => { ctx.fahrtenbuch_monate[monthDE(k)] = st[k]; });
+    ctx.fahrten_letzte = f.tage.filter(t => t.fertig).slice(-10).map(t => {
+      const o = { datum: tripDate(t), fahrer: txt(t.fahrer), km: tripKm(t) };
+      const ziele = (Array.isArray(t.st) ? t.st : []).filter(x => x.typ === 'Baustelle' && x.adr).map(x => String(x.adr).slice(0, 35));
+      if (ziele.length) o.ziele = [...new Set(ziele)].slice(0, 3);
+      return o;
+    });
+
+    ctx.material_letzte = matRows(s).slice(0, 40);
+    ctx.regieberichte = s.reports.slice().sort((a, b) => regieDate(b).localeCompare(regieDate(a))).slice(0, 8).map(r => ({
+      nr: txt(r.number), projekt: regieProject(r, s), von: r.from, bis: r.to, unterschrieben: !!r.locked,
+      zeilen: Array.isArray(r.rows) ? r.rows.length : 0, material: Array.isArray(r.materials) ? r.materials.length : 0 }));
+
     let str = JSON.stringify(ctx);
-    while (str.length > 14000 && ctx.zeiteintraege_letzte_60_tage.length > 5) {
-      ctx.zeiteintraege_letzte_60_tage.length = Math.floor(ctx.zeiteintraege_letzte_60_tage.length * 0.8);
+    const shrink = ['zeiteintraege', 'material_letzte', 'fahrten_letzte', 'regieberichte'];
+    let guard = 0;
+    while (str.length > 13500 && guard++ < 60) {
+      const k = shrink.reduce((best, x) => (ctx[x].length > (ctx[best] ? ctx[best].length : -1) ? x : best), shrink[0]);
+      if (ctx[k].length <= 3) break;
+      ctx[k].length = Math.floor(ctx[k].length * 0.8);
       str = JSON.stringify(ctx);
     }
     return ctx;
@@ -258,7 +361,7 @@ const TrendfloorKI = (() => {
             <b style="font-size:1.08rem">🤖 Dein Trendfloor Assistent</b>
             <button class="zb" type="button" id="tfki-cfg-btn" aria-label="Einstellungen" style="min-width:44px">⚙</button>
           </div>
-          <div style="font-size:.88rem;margin-top:5px">${ready ? '🟢 KI verbunden' : '⚪ Offline-Modus · KI noch nicht eingerichtet'} · Version v003</div>
+          <div style="font-size:.88rem;margin-top:5px">${ready ? '🟢 KI verbunden' : '⚪ Offline-Modus · KI noch nicht eingerichtet'} · Version v004</div>
           <div style="font-size:.84rem;margin-top:5px;color:#536273">Deine Daten bleiben unverändert. Ich lese nur.</div>
         </div>
         ${showCfg ? `
