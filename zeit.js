@@ -4,7 +4,7 @@ const DEF={entries:[],projects:[],lf:[],step:15,mu:{},cars:[],lastCar:'',set:{na
 tasks:['Altbelag entfernen','Untergrund vorbereiten','Spachteln','Schleifen','Grundieren','Vinyl verlegen','Parkett verlegen','Laminat verlegen','Teppich verlegen','Sockelleisten montieren','Versiegeln / Lackieren','Malerarbeiten','Material laden','Aufräumen / Reinigung'],
 colleagues:[],materials:['Schleifpapier','Lack','Grundierung','Spachtelmasse','Vinylboden','Parkett','Laminat','Sockelleisten','Kleber']};
 let D=load(),view='menu',root,titleEl,S={};
-function load(){let d=JSON.parse(JSON.stringify(DEF));try{Object.assign(d,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}[['Urlaub',900001,'urlaub'],['Krankenstand',900002,'krank'],['Feiertag',900003,'feiertag']].forEach(a=>{if(!d.projects.some(p=>p.id===a[1]))d.projects.push({id:a[1],name:a[0],nr:'',client:'',addr:'',tel:'',wb:{name:1,client:0,addr:0,tel:0},kind:a[2]})});d.lf=d.lf||[];d.cat=d.cat||{};d.cat.materials=d.cat.materials||{};d.cat.tasks=d.cat.tasks||{};return d}
+function load(){let d=JSON.parse(JSON.stringify(DEF));try{Object.assign(d,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}[['Urlaub',900001,'urlaub'],['Krankenstand',900002,'krank'],['Feiertag',900003,'feiertag']].forEach(a=>{if(!d.projects.some(p=>p.id===a[1]))d.projects.push({id:a[1],name:a[0],nr:'',client:'',addr:'',tel:'',wb:{name:1,client:0,addr:0,tel:0},kind:a[2]})});d.lf=d.lf||[];d.cat=d.cat||{};d.mi=d.mi||{};d.cat.materials=d.cat.materials||{};d.cat.tasks=d.cat.tasks||{};return d}
 function fixPause(){let ch=false;D.entries.forEach(e=>{if(e.pm||!e.start||!e.end||!(+e.pause>0))return;const x=dt(e.date).getDay()===5?D.std.fr:D.std.md;if(x.pf&&x.pt&&+e.pause===tm(x.pt)-tm(x.pf)&&pFit(e)===0){e.pause=0;ch=true}});if(ch)save()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){alert('Speichern nicht möglich!')}}
 
@@ -294,13 +294,22 @@ function rMe(){return`<div class="zc"><div class="zcard"><label style="margin-to
 function carBox(){return`<label class="zcard zrow" style="gap:10px;align-items:center"><input type="checkbox" id="s-hascar" ${D.set.hasCar?'checked':''} style="width:26px;height:26px;flex:none"><span style="flex:1">Ich habe ein eigenes Auto</span></label>`}
 function rList(k){if(k==='cars'&&D.set.hasCar)return`<div class="zc">${carBox()}<div class="zcard"><label style="margin-top:0">Mein Kennzeichen</label><input id="s-car" placeholder="VL 123 AB" autocapitalize="characters" value="${esc(D.set.car||'')}"><small>Wird bei jedem Eintrag und im Wochenbericht automatisch übernommen. Beim Stunden schreiben gibt es dann kein Kennzeichen-Feld.</small></div></div>`;
 return(k==='cars'?`<div class="zc">${carBox()}<small>Ohne eigenes Auto wählst du das Kennzeichen beim Stunden schreiben aus dieser Liste.</small></div>`:'')+rList0(k)+(S.le!=null?listModal():'')}
-function listModal(){const k=S.sv,i=S.le,cl=hasCat(k)?catList(k):[];if(hasCat(k)&&S.lc&&!cl.includes(S.lc))cl.splice(cl.length-1,0,S.lc);return`<div class="mo"><div class="mb"><b>Bearbeiten</b><input id="l-edit" value="${esc(S.lv)}" autocomplete="off">${hasCat(k)?`<label style="margin:0">Kategorie</label><select id="l-cat">${cl.map(c=>`<option ${c===S.lc?'selected':''}>${esc(c)}</option>`).join('')}<option value="__new">＋ Neue Kategorie …</option></select>`:''}<div class="zrow"><button class="zb r" data-a="ldel" data-i="${i}">Löschen</button><button class="zb l" data-a="lx">Abbrechen</button><button class="zb g" style="flex:1" data-a="lsave">Speichern</button></div>${k==='units'&&i>0?`<button class="zb l" data-a="lup" data-i="${i}">▲ Nach oben (Vorauswahl)</button>`:''}</div></div>`}
+const miN=v=>{const x=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(x)?x:0},miF=n=>String(Math.round(n*100)/100).replace('.',','),miC=O=>Math.round(miN(O.l)*miN(O.b)*miN(O.spp)/1e4)/100;
+const miHer=()=>[...new Set(Object.values(D.mi||{}).map(x=>x&&x.h).filter(Boolean))];
+const miBlank=()=>({h:'',l:'',b:'',t:'',spp:'',mpp:'',man:0});
+const miFrom=x=>x?{h:x.h||'',l:x.l?miF(x.l):'',b:x.b?miF(x.b):'',t:x.t?miF(x.t):'',spp:x.spp?String(x.spp):'',mpp:x.mpp?miF(x.mpp):'',man:(x.mpp&&Math.abs(miC(x)-x.mpp)>=.005)?1:0}:miBlank();
+const miRec=O=>{const mpp=Math.round(miN(O.mpp)*100)/100,h=String(O.h||'').trim();if(!h&&!(mpp>0))return null;const r={h};['l','b','t','spp'].forEach(k=>{const n=miN(O[k]);if(n)r[k]=n});if(mpp>0)r.mpp=mpp;return r};
+const miMeta=x=>x?[x.h,x.l&&x.b?miF(x.l)+'×'+miF(x.b)+(x.t?'×'+miF(x.t):'')+' mm':'',x.mpp?miF(x.mpp)+' m²/Pkg':''].filter(Boolean).join(' · '):'';
+const miPut=(name,rec)=>{if(rec){D.mi[name]=rec;if(rec.mpp>0&&!D.mu[name]&&D.units.includes('m²'))D.mu[name]='m²'}else delete D.mi[name]};
+const miFields=(p,O)=>`<label style="margin:0">Hersteller</label><input id="${p}-h" list="mi-hl" autocomplete="off" placeholder="z. B. Jordan" value="${esc(O.h)}"><div class="zrow">${[['l','Länge (mm)',O.l],['b','Breite (mm)',O.b],['t','Dicke (mm)',O.t]].map(f=>`<div style="flex:1;min-width:0"><label style="margin:0">${f[1]}</label><input id="${p}-${f[0]}" inputmode="decimal" value="${esc(f[2])}"></div>`).join('')}</div><div class="zrow">${[['s','Stück / Paket',O.spp],['m','m² / Paket',O.mpp]].map(f=>`<div style="flex:1;min-width:0"><label style="margin:0">${f[1]}</label><input id="${p}-${f[0]}" inputmode="decimal" value="${esc(f[2])}"></div>`).join('')}</div><small>m² pro Paket wird aus Länge × Breite × Stück berechnet – oder direkt vom Karton eintragen.</small>`;
+function listModal(){const k=S.sv,i=S.le,cl=hasCat(k)?catList(k):[];if(hasCat(k)&&S.lc&&!cl.includes(S.lc))cl.splice(cl.length-1,0,S.lc);return`<div class="mo"><div class="mb"><b>Bearbeiten</b><input id="l-edit" value="${esc(S.lv)}" autocomplete="off">${hasCat(k)?`<label style="margin:0">Kategorie</label><select id="l-cat">${cl.map(c=>`<option ${c===S.lc?'selected':''}>${esc(c)}</option>`).join('')}<option value="__new">＋ Neue Kategorie …</option></select>`:''}${k==='materials'&&S.lmi?miFields('ei',S.lmi):''}<div class="zrow"><button class="zb r" data-a="ldel" data-i="${i}">Löschen</button><button class="zb l" data-a="lx">Abbrechen</button><button class="zb g" style="flex:1" data-a="lsave">Speichern</button></div>${k==='units'&&i>0?`<button class="zb l" data-a="lup" data-i="${i}">▲ Nach oben (Vorauswahl)</button>`:''}</div></div>`}
 function rList0(k){const q=(S.lq||'').toLowerCase(),L=D[k],ph={tasks:'Neue Tätigkeit',materials:'Neues Material',colleagues:'Name des Kollegen',units:'Neue Einheit (z. B. Bund)',cars:'Kennzeichen (z. B. VL 123 AB)'}[k];
 const rows=L.map((v,i)=>[v,i]).filter(x=>x[0].toLowerCase().includes(q));
 return`<div class="zc"><div class="zrow"><input id="l-new" placeholder="${ph}" value="${esc(S.ln||'')}" autocomplete="off"><button class="zb g" data-a="ladd">+</button></div>
+${k==='materials'?`<button class="zb l" data-a="mitog" style="height:44px">📦 ${S.mia?'Packungsdaten ausblenden':'Hersteller & Maße (optional) …'}</button><datalist id="mi-hl">${miHer().map(h=>`<option value="${esc(h)}">`).join('')}</datalist>${S.mia?`<div class="zcard" style="display:flex;flex-direction:column;gap:6px">${miFields('mi',S.mi||(S.mi=miBlank()))}</div>`:''}`:''}
 <input id="l-q" placeholder="🔍 Suchen" value="${esc(S.lq||'')}">
 <small>${rows.length===L.length?L.length+' Einträge':rows.length+' von '+L.length+' Einträgen'} · Antippen zum Bearbeiten oder Löschen</small>
-<div class="lb">${rows.map(([v,i])=>`<button class="li" data-a="ledit" data-i="${i}">${esc(v)}${hasCat(k)?`<small style="float:right;color:#5b6572">${esc(catOf(k,v))}</small>`:''}</button>`).join('')||'<div class="li">Keine Einträge.</div>'}</div>
+<div class="lb">${rows.map(([v,i])=>`<button class="li" data-a="ledit" data-i="${i}">${esc(v)}${hasCat(k)?`<small style="float:right;color:#5b6572">${esc(catOf(k,v))}</small>`:''}${k==='materials'&&D.mi[v]?`<br><small style="color:#5b6572">${esc(miMeta(D.mi[v]))}</small>`:''}</button>`).join('')||'<div class="li">Keine Einträge.</div>'}</div>
 ${k==='units'?'<small>Die oberste Einheit ist die Vorauswahl bei neuem Material.</small>':'<button class="zb l" data-a="lsort">A–Z sortieren</button>'}
 <small>Änderungen gelten für neue Einträge, bereits gespeicherte Stunden bleiben unverändert.</small></div>`}
 const T={week:'Wochenbericht',menu:'Zeiterfassung',write:'Stunden schreiben',over:'Übersicht',proj:'Projekte & Lieferanten',stat:'Auswertung',plc:'Einstellungen'};
@@ -325,19 +334,21 @@ function act0(a,b,el){const e=S.e;
 if(a==='go')return go(b.v);
 if(a==='wprev'){S.prev=true;return render()}
 if(a==='wprevx'){S.prev=false;return render()}
-if(a==='sv'){S.sv=b.v;S.lq='';S.ln='';S.le=null;return render()}
+if(a==='sv'){S.sv=b.v;S.lq='';S.ln='';S.le=null;S.mi=null;S.mia=0;S.lmi=null;return render()}
+if(a==='mitog'){S.mia=!S.mia;if(S.mia&&!S.mi)S.mi=miBlank();return render()}
 if(a==='nopause'){const x=D.std[b.k];x.pf='';x.pt='';save();return render()}
-if(a==='ladd'){const k=S.sv;let v=(S.ln||'').trim();if(k==='cars')v=v.toUpperCase();if(!v)return;if(D[k].some(x=>x.toLowerCase()===v.toLowerCase()))return alert('„'+v+'“ gibt es schon.');D[k].push(v);S.ln='';save();render();const n=document.getElementById('l-new');if(n)n.focus();return}
-if(a==='ledit'){S.le=+b.i;S.lv=D[S.sv][S.le];if(hasCat(S.sv))S.lc=catOf(S.sv,S.lv);return render()}if(a==='madd'){const v=(S.mn||'').trim();if(!v)return;if(!EM.test(v))return alert('Bitte eine gültige E-Mail-Adresse eingeben.');const L=mailList();if(L.some(x=>x.toLowerCase()===v.toLowerCase()))return alert('Diese Adresse gibt es schon.');L.push(v);if(S.rc)S.rc.push(v);D.set.mail=L.join('\n');S.mn='';save();const y=scrollY;render();scrollTo(0,y);const n=document.getElementById('m-new');if(n)n.focus();return}
+if(a==='ladd'){const k=S.sv;let v=(S.ln||'').trim();if(k==='cars')v=v.toUpperCase();if(!v)return;if(D[k].some(x=>x.toLowerCase()===v.toLowerCase()))return alert('„'+v+'“ gibt es schon.');D[k].push(v);if(k==='materials'&&S.mia){miPut(v,miRec(S.mi||miBlank()));S.mi=null;S.mia=0}S.ln='';save();render();const n=document.getElementById('l-new');if(n)n.focus();return}
+if(a==='ledit'){S.le=+b.i;S.lv=D[S.sv][S.le];if(hasCat(S.sv))S.lc=catOf(S.sv,S.lv);S.lmi=S.sv==='materials'?miFrom(D.mi[S.lv]):null;return render()}if(a==='madd'){const v=(S.mn||'').trim();if(!v)return;if(!EM.test(v))return alert('Bitte eine gültige E-Mail-Adresse eingeben.');const L=mailList();if(L.some(x=>x.toLowerCase()===v.toLowerCase()))return alert('Diese Adresse gibt es schon.');L.push(v);if(S.rc)S.rc.push(v);D.set.mail=L.join('\n');S.mn='';save();const y=scrollY;render();scrollTo(0,y);const n=document.getElementById('m-new');if(n)n.focus();return}
 if(a==='mdel'){const L=mailList();L.splice(+b.i,1);D.set.mail=L.join('\n');save();const y=scrollY;render();scrollTo(0,y);return}
 if(a==='lx'){S.le=null;return render()}
-if(a==='lsave'){const k=S.sv,i=S.le,old=D[k][i];let v=(S.lv||'').trim();if(k==='cars')v=v.toUpperCase();if(!v||v===old){if(v&&hasCat(k)){setCat(k,v,S.lc);save()}S.le=null;return render()}if(D[k].some((x,j)=>j!==i&&x.toLowerCase()===v.toLowerCase()))return alert('„'+v+'“ gibt es schon.');D[k][i]=v;if(hasCat(k)){const c=S.lc||catOf(k,old);delete D.cat[k][old];D.cat[k][v]=c}
+if(a==='lsave'){const k=S.sv,i=S.le,old=D[k][i];let v=(S.lv||'').trim();if(k==='cars')v=v.toUpperCase();if(!v||v===old){if(v&&hasCat(k)){setCat(k,v,S.lc);save()}if(v&&k==='materials'&&S.lmi){miPut(old,miRec(S.lmi));save()}S.le=null;return render()}if(D[k].some((x,j)=>j!==i&&x.toLowerCase()===v.toLowerCase()))return alert('„'+v+'“ gibt es schon.');D[k][i]=v;if(hasCat(k)){const c=S.lc||catOf(k,old);delete D.cat[k][old];D.cat[k][v]=c}
 if(k==='materials'&&D.mu[old]){D.mu[v]=D.mu[old];delete D.mu[old]}
 if(k==='units')Object.keys(D.mu).forEach(m=>{if(D.mu[m]===old)D.mu[m]=v});
 if(k==='cars'&&D.lastCar===old)D.lastCar=v;
+if(k==='materials'){delete D.mi[old];if(S.lmi)miPut(v,miRec(S.lmi))}
 S.le=null;save();return render()}
 if(a==='ldel'){const k=S.sv,i=+b.i,v=D[k][i];if(k==='units'&&D.units.length<=1)return alert('Mindestens eine Einheit muss bleiben.');if(!confirm('„'+v+'“ aus der Liste löschen?\nBereits gespeicherte Einträge bleiben unverändert.'))return;D[k].splice(i,1);if(hasCat(k))delete D.cat[k][v];
-if(k==='materials')delete D.mu[v];
+if(k==='materials'){delete D.mu[v];delete D.mi[v]}
 if(k==='units')Object.keys(D.mu).forEach(m=>{if(D.mu[m]===v)delete D.mu[m]});
 if(k==='cars'&&D.lastCar===v)D.lastCar='';
 S.le=null;save();return render()}
@@ -417,6 +428,7 @@ else if(i==='s-hascar'){if(ev.type!=='change')return;D.set.hasCar=ev.target.chec
 else if(i==='s-car'){if(ev.type!=='change')return;D.set.car=v.trim().toUpperCase();ev.target.value=D.set.car;save()}
 else if(i.startsWith('ps-')){if(ev.type!=='change')return;const sp=S.p;sp.steps=sp.steps||[];const tid=i.slice(3),k=sp.steps.indexOf(tid);if(ev.target.checked){if(k<0)sp.steps.push(tid)}else if(k>=0)sp.steps.splice(k,1)}
 else if(i.startsWith('wb-')){if(ev.type!=='change')return;S.p.wb=Object.assign({name:1,client:1,addr:1,tel:0},S.p.wb||{});S.p.wb[i.slice(3)]=ev.target.checked?1:0}
+else if(/^[me]i-[hlbtsm]$/.test(i)){const O=i[0]==='m'?S.mi:S.lmi;if(!O)return;const c=i[3],f={h:'h',l:'l',b:'b',t:'t',s:'spp',m:'mpp'}[c];O[f]=v;if(c==='m')O.man=v.trim()?1:0;else if('lbs'.includes(c)&&!O.man){const x=miC(O);O.mpp=x>0?miF(x):'';const t=document.getElementById(i[0]+'i-m');if(t)t.value=O.mpp}}
 else if(i==='m-new')S.mn=v;
 else if(i==='l-edit')S.lv=v;
 else if(i==='l-cat'){if(ev.type!=='change')return;if(v==='__new'){const n=(prompt('Name der neuen Kategorie:')||'').trim();if(n)S.lc=n;render()}else S.lc=v}
