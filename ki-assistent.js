@@ -1,4 +1,5 @@
-/* Trendfloor KI-Assistent v004
+/* Trendfloor KI-Assistent v005
+   v005: Material mit Hersteller, Dekor und Packungen.
    v004: Mitarbeiter-Stunden (z. B. Marcel), Fahrtenbuch (km, Tankungen), Material und Regieberichte werden jetzt ausgewertet.
    v003: echte KI-Anbindung über deinen eigenen Cloudflare-Server (kostenloses Kontingent).
    Die App ändert weiterhin keine Daten. Es liegt kein KI-Schlüssel in der App,
@@ -118,7 +119,7 @@ const TrendfloorKI = (() => {
     const M = (s.d.material && s.d.material.s) || {}, out = [];
     Object.keys(M).forEach(pid => {
       const p = s.allProjects.find(x => String(x.id) === String(pid)), label = p ? projectLabel(p) : 'Projekt ' + pid;
-      (Array.isArray(M[pid]) ? M[pid] : []).forEach(r => out.push({ d: txt(r.d), projekt: label, n: txt(r.n), q: txt(r.q), u: txt(r.u) }));
+      (Array.isArray(M[pid]) ? M[pid] : []).forEach(r => out.push({ d: txt(r.d), projekt: label, n: txt(r.n), q: txt(r.q), u: txt(r.u), hersteller: txt(r.h), dekor: txt(r.a), packungen: txt(r.k) }));
     });
     return out.sort((a, b) => b.d.localeCompare(a.d));
   };
@@ -194,7 +195,7 @@ const TrendfloorKI = (() => {
   function materialAnswer(s) {
     const rows = matRows(s);
     if (!rows.length) return 'Im Materialschein sind keine Positionen gespeichert.';
-    return 'Im Materialschein sind ' + rows.length + ' Positionen in ' + s.materialProjects + ' Projekten gespeichert. Die letzten:\n' + rows.slice(0, 8).map(r => '• ' + dateDE(r.d) + ' · ' + r.projekt + ' · ' + r.n + (r.q ? ' · ' + r.q + ' ' + r.u : '')).join('\n');
+    return 'Im Materialschein sind ' + rows.length + ' Positionen in ' + s.materialProjects + ' Projekten gespeichert. Die letzten:\n' + rows.slice(0, 8).map(r => '• ' + dateDE(r.d) + ' · ' + r.projekt + ' · ' + r.n + (r.hersteller || r.dekor ? ' (' + [r.hersteller, r.dekor].filter(Boolean).join(' ') + ')' : '') + (r.packungen ? ' · ' + r.packungen + ' Pkg' : '') + (r.q ? ' · ' + r.q + ' ' + r.u : '')).join('\n');
   }
 
   function shapeAnswer(s) {
@@ -361,7 +362,7 @@ const TrendfloorKI = (() => {
             <b style="font-size:1.08rem">🤖 Dein Trendfloor Assistent</b>
             <button class="zb" type="button" id="tfki-cfg-btn" aria-label="Einstellungen" style="min-width:44px">⚙</button>
           </div>
-          <div style="font-size:.88rem;margin-top:5px">${ready ? '🟢 KI verbunden' : '⚪ Offline-Modus · KI noch nicht eingerichtet'} · Version v004</div>
+          <div style="font-size:.88rem;margin-top:5px">${ready ? '🟢 KI verbunden' : '⚪ Offline-Modus · KI noch nicht eingerichtet'} · Version v005</div>
           <div style="font-size:.84rem;margin-top:5px;color:#536273">Deine Daten bleiben unverändert. Ich lese nur.</div>
         </div>
         ${showCfg ? `
