@@ -92,13 +92,14 @@ sheets.push({name:'Regie-Arbeit',head:['Regiebericht Nr.','Projekt','Datum','Arb
 sheets.push({name:'Regie-Material',head:['Regiebericht Nr.','Projekt','Material','Menge','Einheit'],rows:rM});cnt.Regie=rK.length;
 /* Fahrtenbuch */
 const priv=arr(F.priv),tage=arr(F.tage);
-const pk=t=>{const z=arr(t.st)[0];if(!z)return 0;const dd=dayIso(z.zeit);return priv.filter(p=>p.fertig&&dayIso(p.ts)===dd).reduce((a,p)=>a+(p.kmS!==undefined||p.km<2000?(+p.km||0):0),0)};
+const pk=t=>{const z=arr(t.st)[0];if(!z)return 0;const dd=dayIso(z.zeit);return priv.filter(p=>p.fertig&&dayIso(p.ts)===dd).reduce((a,p)=>{if(p.kmS!==undefined&&p.kmS!==''&&+p.kmE&&+t.kmS&&+t.kmE)return a+Math.max(0,Math.min(+p.kmE,+t.kmE)-Math.max(+p.kmS,+t.kmS));return a+(p.kmS!==undefined||p.km<2000?(+p.km||0):0)},0)};
+const gps=o=>o&&o.lat!==undefined&&o.lon!==undefined?o.lat+', '+o.lon:'';
 const fT=tage.slice().sort((a,b)=>String((arr(a.st)[0]||{}).zeit).localeCompare(String((arr(b.st)[0]||{}).zeit))).map(t=>{const st=arr(t.st),s0=st[0]||{},sl=st.length>1?st[st.length-1]:null,mid=st.slice(1,sl?-1:undefined).filter(x=>x&&x.typ!=='Ende');
 const priv_=pk(t),ks=nz(t.kmS),ke=nz(t.kmE),firma=typeof ks==='number'&&typeof ke==='number'?Math.max(0,ke-ks-priv_):'';
-return[{d:dayIso(s0.zeit)},t.fahrer||'',hm(s0.zeit),s0.adr||'',sl?hm(sl.zeit):'',sl?(sl.adr||''):'',ks,ke,priv_,firma,mid.map(x=>(hm(x.zeit)+' '+[x.name,x.adr].filter(Boolean).join(', ')+(x.zweck?' ('+x.zweck+')':'')).trim()).join('\n'),t.fertig?'ja':'offen']});
-sheets.push({name:'Fahrtenbuch Firma',head:['Datum','Fahrer','Start','Start-Adresse','Ende','End-Adresse','km Start','km Ende','davon privat (km)','Firma (km)','Stationen','Abgeschlossen'],rows:fT});cnt.Fahrten=fT.length;
-const fP=priv.slice().sort((a,b)=>String(a.ts).localeCompare(String(b.ts))).map(p=>[{d:dayIso(p.ts)},hm(p.ts),p.a1||'',hm(p.ts2),p.a2||'',nz(p.kmS),nz(p.kmE),nz(p.km),p.fertig?'ja':'offen']);
-sheets.push({name:'Privatfahrten',head:['Datum','Von','Start-Adresse','Bis','End-Adresse','km Start','km Ende','Privat (km)','Abgeschlossen'],rows:fP});
+return[{d:dayIso(s0.zeit)},t.fahrer||'',hm(s0.zeit),s0.adr||'',sl?hm(sl.zeit):'',sl?(sl.adr||''):'',ks,ke,priv_,firma,mid.map(x=>(hm(x.zeit)+' '+[x.name,x.adr].filter(Boolean).join(', ')+(x.zweck?' ('+x.zweck+')':'')).trim()).join('\n'),t.fertig?'ja':'offen',gps(s0),sl?gps(sl):'']});
+sheets.push({name:'Fahrtenbuch Firma',head:['Datum','Fahrer','Start','Start-Adresse','Ende','End-Adresse','km Start','km Ende','davon privat (km)','Firma (km)','Stationen','Abgeschlossen','Start GPS','Ende GPS'],rows:fT});cnt.Fahrten=fT.length;
+const fP=priv.slice().sort((a,b)=>String(a.ts).localeCompare(String(b.ts))).map(p=>[{d:dayIso(p.ts)},hm(p.ts),p.a1||'',hm(p.ts2),p.a2||'',nz(p.kmS),nz(p.kmE),nz(p.km),p.fertig?'ja':'offen',p.lat1!==undefined?p.lat1+', '+p.lon1:'',p.lat2!==undefined?p.lat2+', '+p.lon2:'']);
+sheets.push({name:'Privatfahrten',head:['Datum','Von','Start-Adresse','Bis','End-Adresse','km Start','km Ende','Privat (km)','Abgeschlossen','Start GPS','Ende GPS'],rows:fP});
 const aus=arr(F.aus).slice().sort((a,b)=>String(a.ts).localeCompare(String(b.ts)));let prevKm=null;
 const fA=aus.map(x=>{let v='';const km=nz(x.km),l=nz(x.l);if(x.typ==='Tanken'&&typeof km==='number'&&km>0){if(prevKm!==null&&km>prevKm&&typeof l==='number')v=r2(l/(km-prevKm)*100);prevKm=km}
 return[{dt:x.ts},x.typ||'',x.ort||'',x.adr||'',km,l,typeof nz(x.lp)==='number'?r2(nz(x.lp)*1000)/1000:'',typeof nz(x.ges)==='number'?r2(nz(x.ges)):'',v,x.notiz||'']});
