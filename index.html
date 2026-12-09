@@ -47,7 +47,7 @@ header img{width:100%;max-width:420px;height:auto;display:block;margin:0 auto}
   <div class="card" id="modbody"></div>
  </div>
  <div style="text-align:center;margin:8px 0 2px"><button type="button" id="remBtn" style="padding:9px 16px;border:1px solid #c9d3df;border-radius:12px;background:#fff;color:#202b38;font:inherit">🔔 Erinnerung</button></div>
- <div class="status"><span class="dot" id="dot"></span><span id="st"></span> · Version 086</div>
+ <div class="status"><span class="dot" id="dot"></span><span id="st"></span> · Version 087</div>
 </div>
 <script src="jspdf.min.js"></script>
 <script src="zeit.js"></script>
@@ -57,6 +57,7 @@ header img{width:100%;max-width:420px;height:auto;display:block;margin:0 auto}
 <script src="todo.js"></script>
 <script src="fahrt.js"></script>
 <script src="ki-assistent.js"></script>
+<script src="excel.js"></script>
 <script src="erinnerung.js"></script>
 <script>
 const MODS={zeit:['Zeiterfassung','#0659AA'],mat:['Materialschein','#2e8b3e'],regie:['Regiebericht','#e06f1f'],fahrt:['Fahrtenbuch','#e8832f'],kontakt:['Kontakte & Infos','#0e7c86'],todo:['To-do-Liste','#a5650e'],ki:['KI-Assistent','#0659AA'],backup:['Einstellungen','#444d5a']};
@@ -78,7 +79,7 @@ document.getElementById('tileTodo').style.display=Todo.enabled()?'':'none';
 try{const z0=localStorage.getItem('tf_scale');if(z0)document.documentElement.style.zoom=z0}catch(e){}
 const Backup=(()=>{
 const LAST='tf_lastbackup',p2=n=>String(n).padStart(2,'0');
-const keys=()=>Object.keys(localStorage).filter(k=>k.startsWith('tf_')&&k!==LAST);
+const LASTX='tf_lastexcel',keys=()=>Object.keys(localStorage).filter(k=>k.startsWith('tf_')&&k!==LAST&&k!==LASTX);
 const stamp=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'_'+p2(d.getHours())+p2(d.getMinutes())};
 const dmy=t=>{const d=new Date(t);return isNaN(d)?'':p2(d.getDate())+'.'+p2(d.getMonth()+1)+'.'+d.getFullYear()+' '+p2(d.getHours())+':'+p2(d.getMinutes())};
 function make(){const data={};keys().forEach(k=>data[k]=localStorage.getItem(k));const created=new Date().toISOString();
@@ -90,6 +91,9 @@ const tdOn=Todo.enabled(),tlOn=Todo.toolsOn();
 root.innerHTML='<div class="zc" style="display:flex;flex-direction:column;gap:12px"><div class="zcard"><b>Funktionen</b><div style="display:flex;gap:6px;margin-top:8px"><button class="zb '+(tdOn?'g':'l')+'" style="flex:1;padding:0 4px" data-tg="todo">To-do-Liste: '+(tdOn?'An':'Aus')+'</button><button class="zb '+(tlOn?'g':'l')+'" style="flex:1;padding:0 4px" data-tg="tools">Werkzeuge: '+(tlOn?'An':'Aus')+'</button></div><small>Werkzeuge erscheinen in der To-do-Liste, wenn sie eingeschaltet sind.</small></div><div class="zcard"><b>Anzeigegröße</b><br><small>Gilt nur für dieses Handy.</small><div style="display:flex;gap:6px;margin-top:8px">'+[['Klein','0.8'],['Mittel','0.9'],['Normal','1'],['Groß','1.15']].map(a=>'<button class="zb '+((localStorage.getItem('tf_scale')||'1')===a[1]?'g':'l')+'" style="flex:1;padding:0 4px" data-sz="'+a[1]+'">'+a[0]+'</button>').join('')+'</div></div><div class="zcard">Datensicherung: Alle Daten (Zeiterfassung, Material, Regieberichte, Kontakte) liegen nur auf diesem Handy. Mach regelmäßig eine Sicherung und bewahre die Datei außerhalb der App auf (z. B. Google Drive oder per Mail an dich selbst).<br><br><b>Letzte Sicherung:</b> '+(l?dmy(l):'noch keine')+'</div>'
 +'<button class="zb g" style="height:54px" id="bk-save">💾 Sicherung speichern</button>'
 +'<button class="zb" style="height:54px" id="bk-share">📤 Sicherung senden / teilen</button>'
++'<div class="zcard"><b>Excel-Tabelle</b><br><small>Alle Stunden, Projekte, Materialscheine, Regieberichte, Fahrtenbuch, Tanken und Kontakte als Excel-Datei mit mehreren Blättern. Jede Datei ist vollständig. Zum Wiederherstellen dient nur die Sicherung oben.<br><br><b>Letzte Excel-Datei:</b> '+(localStorage.getItem(LASTX)?dmy(localStorage.getItem(LASTX)):'noch keine')+'</small></div>'
++'<button class="zb g" style="height:54px" id="xl-save">📊 Excel speichern</button>'
++'<button class="zb" style="height:54px" id="xl-share">📤 Excel senden / teilen</button>'
 +'<button class="zb r" style="height:54px" id="bk-restore">♻ Sicherung wiederherstellen</button>'
 +'<input type="file" id="bk-file" accept=".json,application/json" style="display:none">'
 +(note?'<div class="zcard"><small>'+note+'</small></div>':'')+'</div>';
@@ -99,6 +103,11 @@ document.getElementById('bk-save').onclick=()=>{const b=make(),a=document.create
 document.getElementById('bk-share').onclick=()=>{const b=make(),f=new File([b.file],b.nm,{type:'application/json'});
 if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Trendfloor Sicherung',text:'Trendfloor Datensicherung'}).then(()=>{mark(b.created);note='Sicherung gesendet.';view()}).catch(()=>{})}
 else{note='Teilen wird hier nicht unterstützt. Bitte „Sicherung speichern“ verwenden.';view()}};
+const xlDone=(x,t)=>{try{localStorage.setItem(LASTX,x.created)}catch(e){}const n=x.cnt;note=t+' '+n.Stunden+' Stunden-Einträge, '+n.Material+' Materialzeilen, '+n.Regie+' Regieberichte, '+n.Fahrten+' Fahrten, '+n.Tanken+' Tank-/Ausgabe-Einträge.';view()};
+document.getElementById('xl-save').onclick=()=>{let x;try{x=Excel.make()}catch(e){note='Excel konnte nicht erstellt werden: '+e.message;return view()}const a=document.createElement('a');a.href=URL.createObjectURL(x.blob);a.download=x.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);xlDone(x,'Gespeichert als '+x.name+' (Ordner „Downloads“).')};
+document.getElementById('xl-share').onclick=()=>{let x;try{x=Excel.make()}catch(e){note='Excel konnte nicht erstellt werden: '+e.message;return view()}const f=new File([x.blob],x.name,{type:x.blob.type});
+if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Trendfloor Excel',text:'Trendfloor Excel-Sicherung'}).then(()=>xlDone(x,'Excel gesendet.')).catch(()=>{})}
+else{note='Teilen wird hier nicht unterstützt. Bitte „Excel speichern“ verwenden.';view()}};
 document.getElementById('bk-restore').onclick=()=>{if(confirm('Achtung: Alle Daten in der App werden durch die Sicherung ersetzt. Vorher bitte eine aktuelle Sicherung speichern. Fortfahren?'))document.getElementById('bk-file').click()};
 document.getElementById('bk-file').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{let o;try{o=JSON.parse(r.result)}catch(e){return alert('Datei konnte nicht gelesen werden.')}
 if(!o||o.app!=='Trendfloor'||!o.data||typeof o.data!=='object')return alert('Das ist keine Trendfloor-Sicherung.');
