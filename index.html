@@ -47,7 +47,7 @@ header img{width:100%;max-width:420px;height:auto;display:block;margin:0 auto}
   <div class="card" id="modbody"></div>
  </div>
  <div style="text-align:center;margin:8px 0 2px"><button type="button" id="remBtn" style="padding:9px 16px;border:1px solid #c9d3df;border-radius:12px;background:#fff;color:#202b38;font:inherit">🔔 Erinnerung</button></div>
- <div class="status"><span class="dot" id="dot"></span><span id="st"></span> · Version 087</div>
+ <div class="status"><span class="dot" id="dot"></span><span id="st"></span> · Version 088</div>
 </div>
 <script src="jspdf.min.js"></script>
 <script src="zeit.js"></script>
@@ -58,6 +58,7 @@ header img{width:100%;max-width:420px;height:auto;display:block;margin:0 auto}
 <script src="fahrt.js"></script>
 <script src="ki-assistent.js"></script>
 <script src="excel.js"></script>
+<script src="import-alt.js"></script>
 <script src="erinnerung.js"></script>
 <script>
 const MODS={zeit:['Zeiterfassung','#0659AA'],mat:['Materialschein','#2e8b3e'],regie:['Regiebericht','#e06f1f'],fahrt:['Fahrtenbuch','#e8832f'],kontakt:['Kontakte & Infos','#0e7c86'],todo:['To-do-Liste','#a5650e'],ki:['KI-Assistent','#0659AA'],backup:['Einstellungen','#444d5a']};
@@ -94,6 +95,7 @@ root.innerHTML='<div class="zc" style="display:flex;flex-direction:column;gap:12
 +'<div class="zcard"><b>Excel-Tabelle</b><br><small>Alle Stunden, Projekte, Materialscheine, Regieberichte, Fahrtenbuch, Tanken und Kontakte als Excel-Datei mit mehreren Blättern. Jede Datei ist vollständig. Zum Wiederherstellen dient nur die Sicherung oben.<br><br><b>Letzte Excel-Datei:</b> '+(localStorage.getItem(LASTX)?dmy(localStorage.getItem(LASTX)):'noch keine')+'</small></div>'
 +'<button class="zb g" style="height:54px" id="xl-save">📊 Excel speichern</button>'
 +'<button class="zb" style="height:54px" id="xl-share">📤 Excel senden / teilen</button>'
++'<button class="zb" style="height:54px" id="imp-old">📥 Alte Stunden importieren</button>'
 +'<button class="zb r" style="height:54px" id="bk-restore">♻ Sicherung wiederherstellen</button>'
 +'<input type="file" id="bk-file" accept=".json,application/json" style="display:none">'
 +(note?'<div class="zcard"><small>'+note+'</small></div>':'')+'</div>';
@@ -108,6 +110,7 @@ document.getElementById('xl-save').onclick=()=>{let x;try{x=Excel.make()}catch(e
 document.getElementById('xl-share').onclick=()=>{let x;try{x=Excel.make()}catch(e){note='Excel konnte nicht erstellt werden: '+e.message;return view()}const f=new File([x.blob],x.name,{type:x.blob.type});
 if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Trendfloor Excel',text:'Trendfloor Excel-Sicherung'}).then(()=>xlDone(x,'Excel gesendet.')).catch(()=>{})}
 else{note='Teilen wird hier nicht unterstützt. Bitte „Excel speichern“ verwenden.';view()}};
+document.getElementById('imp-old').onclick=()=>AltImport.run(m=>{note=m;view()});
 document.getElementById('bk-restore').onclick=()=>{if(confirm('Achtung: Alle Daten in der App werden durch die Sicherung ersetzt. Vorher bitte eine aktuelle Sicherung speichern. Fortfahren?'))document.getElementById('bk-file').click()};
 document.getElementById('bk-file').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{let o;try{o=JSON.parse(r.result)}catch(e){return alert('Datei konnte nicht gelesen werden.')}
 if(!o||o.app!=='Trendfloor'||!o.data||typeof o.data!=='object')return alert('Das ist keine Trendfloor-Sicherung.');
