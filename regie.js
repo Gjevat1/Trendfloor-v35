@@ -258,7 +258,7 @@ const Regie = (() => {
     else if(t.dataset.rgRow!==undefined){const r=state.report.rows[+t.dataset.rgRow];if(r){if(t.dataset.field==='taskadd'){if(t.value&&e.type==='change'){r.description=(r.description?r.description.replace(/[;\s]+$/,'')+'; ':'')+t.value;render();}}else r[t.dataset.field]=t.value;}}
     else if(t.dataset.rgMat!==undefined){const m=state.report.materials[+t.dataset.rgMat];if(m){m[t.dataset.field]=t.value;if(t.dataset.field==='name'&&e.type==='change'){const u=(timeData().mu||{})[t.value];if(u)m.unit=u;render();}}}
   }
-  function open(r,t){root=r;titleEl=t;state={report:null,editingId:null,dlg:null,imp:false};if(!root._regieBound){root._regieBound=true;root.addEventListener('click',e=>{const b=e.target.closest('[data-rg]');if(b)act(b.dataset.rg,b.dataset,e);});root.addEventListener('input',onInput);root.addEventListener('change',onInput);}render();}
+  function open(r,t){root=r;titleEl=t;state={report:null,editingId:null,dlg:null,imp:false};if(window.TF_PROJ){const tp=window.TF_PROJ;window.TF_PROJ=null;newReport();state.report.projectId=String(tp);}if(!root._regieBound){root._regieBound=true;root.addEventListener('click',e=>{const b=e.target.closest('[data-rg]');if(b)act(b.dataset.rg,b.dataset,e);});root.addEventListener('input',onInput);root.addEventListener('change',onInput);}render();}
   function back(){if(state.pk){state.pk=null;render();return true;}if(state.view){state.view=false;render();return true;}if(state.dlg){closeDlg(false);return true;}if(state.report){state.report=null;state.editingId=null;render();return true;}return false;}
   return {open,back};
 })();
