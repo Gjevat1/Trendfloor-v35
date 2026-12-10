@@ -82,6 +82,13 @@ sheets.push({name:'Projekte',head:['Projektname','Projektnr.','Auftraggeber','Ad
 const mRowsM=[];Object.keys(M.s||{}).forEach(pid=>{const p=pById[pid]||pById[+pid];arr(M.s[pid]).forEach(r=>mRowsM.push([p?(p.name||p.addr||''):pid,p?(p.nr||''):'',{d:r.d},r.n||'',nz(r.q),r.u||'',nz(r.k),nz(r.mpp),nz(r.r),nz(r.rk),arr(r.w).join(', ')]))});
 mRowsM.sort((a,b)=>String(a[0]).localeCompare(String(b[0]))||String((a[2]||{}).d).localeCompare(String((b[2]||{}).d)));
 sheets.push({name:'Materialschein',head:['Projekt','Projektnr.','Datum','Material','Menge','Einheit','Pakete','m² pro Paket','Retour','Retour Pakete','Arbeiter'],rows:mRowsM});cnt.Material=mRowsM.length;
+/* Räume & Flächen */
+const Ra=rd('tf_raum_v1',{p:{}}),rzR=[],rzS=[],nm=id=>{const p=pById[id];return p?(p.name||p.addr||''):String(id)};
+Object.keys(Ra.p||{}).forEach(id=>{const d=Ra.p[id]||{},m={};arr(d.z).forEach(z=>{rzR.push([nm(id),pNr(id),z.raum||'',z.art||'',nz(z.m2),z.ok?'ja':'',z.note||'']);const x=m[z.art]||(m[z.art]={s:0,hs:0,pl:0,ok:0});x.pl+=+nz(z.m2)||0;if(z.ok)x.ok+=+nz(z.m2)||0});
+arr(d.soll).forEach(s=>{const x=m[s.art]||(m[s.art]={s:0,hs:0,pl:0,ok:0});x.s+=+nz(s.m2)||0;x.hs=1});
+Object.keys(m).forEach(a=>{const x=m[a];rzS.push([nm(id),pNr(id),a,x.hs?r2(x.s):'',r2(x.pl),r2(x.ok),x.hs?r2(x.s-x.pl):''])})});
+sheets.push({name:'Räume & Flächen',head:['Projekt','Projektnr.','Raum','Arbeit','Fläche (m²)','Erledigt','Notiz'],rows:rzR});
+sheets.push({name:'Auftragsmengen',head:['Projekt','Projektnr.','Arbeit','Auftrag (m²)','Geplant (m²)','Erledigt (m²)','Rest (m²)'],rows:rzS});cnt.Raeume=rzR.length;
 /* Regiebericht */
 const reps=arr(R.reports).slice().sort((a,b)=>(+a.number||0)-(+b.number||0)),rK=[],rA=[],rM=[];
 reps.forEach(r=>{const proj=r.projectLabel||pLabel(r.projectId);let tot=0;arr(r.rows).forEach(w=>{const h=nz(w.hours);if(typeof h==='number')tot+=h;rA.push([r.number||'',proj,{d:w.date},w.worker||'',h,w.description||''])});
