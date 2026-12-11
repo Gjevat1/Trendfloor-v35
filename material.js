@@ -1,5 +1,5 @@
 const Mat=(()=>{
-const KEY='tf_mat_v1';let M={s:{},done:{}},root,titleEl,S={q:'',pid:null,note:'',ed:null,pk:null};
+const KEY='tf_mat_v1';let M={s:{},done:{}},root,titleEl,S={q:'',pid:null,note:'',ed:null,pk:null,all:false};
 try{M=Object.assign(M,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 M.done=M.done||{};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(M))}catch(e){alert('Speichern nicht möglich!')}};
@@ -18,8 +18,8 @@ return`<div class="zc"><div class="zcard"><b>Kunde:</b> ${esc(p.client||'')}<br>
 <div style="overflow:auto"><table class="pv" style="width:780px;table-layout:auto"><thead><tr>${['Datum','Bezeichnung','Ausgang','Retour','Verbrauch','Arbeiter'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${tr}</tbody></table></div>
 ${M.done[p.id]?'<button class="zb l" style="height:50px" data-a="mt-reopen">↺ Projekt wieder öffnen</button>':'<button class="zb l" style="height:50px" data-a="mt-done">✔ Abgeschlossen</button>'}<button class="zb g" style="height:50px" data-a="mt-send">✉ Senden</button>${S.note?'<div class="zcard"><small>'+esc(S.note)+'</small></div>':''}</div>`}
 function view(){const D=Z();if(S.pid){const p=D.projects.find(x=>x.id==S.pid);if(p)return detail(p)}
-const q=S.q.toLowerCase(),L=D.projects.filter(p=>!p.kind&&(pname(p)+' '+p.nr+' '+p.client).toLowerCase().includes(q));
-return`<div class="zc"><input id="mt-q" placeholder="🔍 Projekt suchen" value="${esc(S.q)}">${L.map(p=>`<button class="zh" data-a="mt-open" data-i="${p.id}"><span class="zn" style="text-align:left">${esc(pname(p))}<br><small>${esc(p.nr||'')} ${esc(p.client||'')}</small></span><small>${(M.s[p.id]||[]).length} Pos.</small><span>›</span></button>`).join('')||'<div class="zcard">Noch keine Projekte. Projekte legst du in der Zeiterfassung an.</div>'}</div>`}
+const q=S.q.toLowerCase(),fin=p=>p.done||M.done[p.id],A=D.projects.filter(p=>!p.kind&&(pname(p)+' '+p.nr+' '+p.client).toLowerCase().includes(q)),L=S.all?A:A.filter(p=>!fin(p)),nd=A.filter(fin).length;
+return`<div class="zc"><input id="mt-q" placeholder="🔍 Projekt suchen" value="${esc(S.q)}">${L.map(p=>`<div class="zrow"><button class="zh" style="flex:1" data-a="mt-open" data-i="${p.id}"><span class="zn" style="text-align:left">${esc(pname(p))}<br><small>${esc(p.nr||'')} ${esc(p.client||'')}${fin(p)?' · ✔ abgeschlossen':''}</small></span><small>${(M.s[p.id]||[]).length} Pos.</small><span>›</span></button>${fin(p)?'':`<button class="zb l" data-a="mt-lclose" data-i="${p.id}" style="width:48px;padding:0">✔</button>`}</div>`).join('')||'<div class="zcard">'+(nd?'Keine offenen Projekte.':'Noch keine Projekte. Projekte legst du in der Zeiterfassung an.')+'</div>'}${nd?`<button class="zb l" style="height:46px" data-a="mt-all">${S.all?'Abgeschlossene ausblenden':'Abgeschlossene anzeigen ('+nd+')'}</button>`:''}</div>`}
 function dlg(){const e=S.ed,r=e.r,D=Z(),ws=[...new Set([D.set.name].concat(D.colleagues))],old=e.i<rowsOf(S.pid).length;
 if(!r.w.length)r.w.push(D.set.name);
 if(S.pk)return`<div class="mo"><div class="mb"><b>Material wählen</b><input id="mt-pq" placeholder="🔍 Suchen" value="${esc(S.pk.q)}"><div class="ml">${D.materials.filter(m=>m.toLowerCase().includes(S.pk.q.toLowerCase())).map(m=>`<button class="li" data-a="mt-ptog" data-v="${esc(m)}">${S.pk.sel.includes(m)?'☑ ':'☐ '}${esc(m)}</button>`).join('')}</div><div class="zrow"><button class="zb l" data-a="mt-pcancel">Abbrechen</button><button class="zb g" style="flex:1" data-a="mt-pok">Fertig (${S.pk.sel.length})</button></div></div></div>`;
@@ -62,7 +62,9 @@ else if(a==='mt-wdel'){e.r.w.splice(+b.dataset.i,1);render()}
 else if(a==='mt-save'){const r=e.r;if(!r.n)return alert('Bitte ein Material wählen.');if(!r.d)return alert('Bitte ein Datum wählen.');const u=document.getElementById('mt-u');if(u)r.u=u.value;if(hasArt(r)){r.u='m²';if(r.q&&!r.k)r.k=pkOf(r.q,r.mpp);if(r.k&&!r.q)r.q=fmt(nn(r.k)*nn(r.mpp));if(r.r&&!r.rk)r.rk=pkOf(r.r,r.mpp);if(r.rk&&!r.r)r.r=fmt(nn(r.rk)*nn(r.mpp))}const rs=R();e.extra.forEach(x=>{x.d=r.d;x.w=r.w.slice()});
 if(e.i<rs.length){rs[e.i]=r;rs.splice(e.i+1,0,...e.extra)}else rs.push(r,...e.extra);rs.sort((x,y)=>x.d.localeCompare(y.d));S.ed=null;save();render()}
 else if(a==='mt-del'){if(confirm('Zeile löschen?')){R().splice(e.i,1);S.ed=null;save();render()}}
-else if(a==='mt-done'){if(confirm('Projekt als abgeschlossen markieren? Das heutige Datum wird als Ende übernommen.')){M.done[S.pid]=iso(new Date());save();render()}}
+else if(a==='mt-all'){S.all=!S.all;render()}
+else if(a==='mt-lclose'){if(confirm('Projekt als abgeschlossen markieren? Das heutige Datum wird als Ende übernommen.')){M.done[b.dataset.i]=iso(new Date());save();render()}}
+else if(a==='mt-done'){if(confirm('Projekt als abgeschlossen markieren? Das heutige Datum wird als Ende übernommen.')){M.done[S.pid]=iso(new Date());save();S.pid=null;render()}}
 else if(a==='mt-reopen'){delete M.done[S.pid];save();render()}
 else if(a==='mt-send'){const p=D.projects.find(x=>x.id==S.pid);if(p)send(p)}};
 m.oninput=m.onchange=ev=>{const i=ev.target.id,v=ev.target.value,e=S.ed,inp=ev.type==='input';
