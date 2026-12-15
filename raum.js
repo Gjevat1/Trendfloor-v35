@@ -74,9 +74,15 @@ else if(S.ed&&i==='rm-raum')S.ed.z.raum=v;else if(S.ed&&i==='rm-m2')S.ed.z.m2=v;
 else if((i==='rm-art'||i==='rm-sart')&&!inp){let x=v;if(x==='__neu'){x=(prompt('Neue Arbeit (z. B. Teppich verlegen):')||'').trim();if(x&&!R.arten.includes(x)){R.arten.push(x);save()}}if(i==='rm-art')S.ed.z.art=x;else S.so.art=x;render()}
 else if(S.so&&i==='rm-sm2')S.so.m2=v};
 }
+function summary(id){const d=R.p[id]||{soll:[],z:[],note:''};const sm=sums(id),tot=r2(d.z.reduce((a,z)=>a+num(z.m2),0)),ok=r2(d.z.filter(z=>z.ok).reduce((a,z)=>a+num(z.m2),0));
+const none=!sm.length&&!d.z.length&&!d.note;
+if(none)return'<div class="zcard"><b>📐 Räume &amp; Flächen</b><br><small>Noch nichts eingetragen. Über ✎ kannst du Räume, m² und Arbeiten eintragen.</small></div>';
+return(sm.length?'<div class="zcard"><b>📐 Auftrag und Planung</b>'+sm.map(x=>{const q=rest(x);return'<div style="margin-top:8px;padding-top:6px;border-top:1px solid #e3e7ec"><b>'+esc(x.art)+'</b><br><small>Auftrag '+(x.hasSoll?fmt(x.soll)+' m²':'–')+' · geplant '+fmt(x.plan)+' m² · erledigt '+fmt(x.ok)+' m²</small><br><small style="color:'+q.c+';font-weight:700">'+q.t+'</small></div>'}).join('')+'</div>':'')
++'<div class="zcard"><b>Räume</b>'+(d.z.length?d.z.map(z=>'<div style="margin-top:8px;padding-top:6px;border-top:1px solid #e3e7ec"><b>'+(z.ok?'☑ ':'☐ ')+esc(z.raum)+'</b> · '+esc(z.art)+'<br><small>'+fmt(num(z.m2))+' m²'+(z.note?' · '+esc(z.note):'')+'</small></div>').join('')+'<div style="margin-top:10px;font-size:1.05rem"><b>Gesamt '+fmt(tot)+' m²</b> <small>· erledigt '+fmt(ok)+' m²</small></div>':'<br><small>Noch keine Räume eingetragen.</small>')+'</div>'
++(d.note?'<div class="zcard"><b>Notizen zum Auftrag</b><br><small style="white-space:pre-wrap">'+esc(d.note)+'</small></div>':'')}
 return{open(r,t){root=r;titleEl=t;S={q:'',pid:null,ed:null,so:null,note:'',embed:false};r.innerHTML='<div></div>';wire(r.firstChild);render()},
 mount(el,pid){root=el;titleEl=null;if(!S.embed||String(S.pid)!==String(pid)){S.ed=null;S.so=null;S.note=''}S.embed=true;S.pid=pid;el.innerHTML='<div></div>';wire(el.firstChild);render()},
 adopt(id){if(R.p.neu){R.p[id]=R.p.neu;delete R.p.neu;save()}},discard(){if(R.p.neu){delete R.p.neu;save()}S.ed=null;S.so=null},
 back(){if(S.so||S.ed){S.so=null;S.ed=null;render();return true}if(S.pid){S.pid=null;render();return true}return false},
-data(){return{R,pnameOf:id=>{const p=Z().projects.find(x=>x.id==id);return p?pname(p):''}}}}})();
+summary,data(){return{R,pnameOf:id=>{const p=Z().projects.find(x=>x.id==id);return p?pname(p):''}}}}})();
 if(typeof module!=='undefined')module.exports=Raum;
